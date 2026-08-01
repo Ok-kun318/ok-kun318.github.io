@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OpenRouter Chat</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -115,6 +118,12 @@ header .spacer { flex: 1; }
   font-size: 13px; color: var(--text); flex: 1;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.dropdown-item .item-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+.favorite-btn {
+  background: transparent; border: none; color: var(--text3); cursor: pointer;
+  font-size: 15px; line-height: 1; padding: 2px; flex-shrink: 0;
+}
+.favorite-btn.active { color: #f5c451; }
 .dropdown-item .item-perf  { display: flex; gap: 5px; flex-shrink: 0; }
 .dropdown-item .item-stat  { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
 .dropdown-item .stat-val   { font-size: 11px; font-weight: 500; color: var(--text2); line-height: 1; }
@@ -134,6 +143,10 @@ header .spacer { flex: 1; }
 .hdr-btn:hover  { border-color: var(--border2); color: var(--text); }
 #settings-btn { width: 34px; height: 34px; font-size: 16px; padding: 0; }
 #new-chat-btn { background: transparent; }
+.export-actions { display: flex; gap: 6px; margin-top: 8px; }
+.export-actions .hdr-btn { flex: 1; font-size: 12px; padding: 6px 8px; }
+.file-actions { display: flex; gap: 6px; margin-top: 6px; }
+.file-actions .hdr-btn { flex: 1; font-size: 12px; padding: 6px 8px; }
 
 /* ── settings panel ── */
 #settings-panel {
@@ -265,6 +278,20 @@ textarea.sys-textarea { min-height: 70px; resize: vertical; line-height: 1.5; }
 }
 .msg-bubble th         { background: rgba(255,255,255,.05); font-weight: 500; }
 .msg-bubble tr:hover td { background: rgba(255,255,255,.02); }
+.msg-bubble .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+.msg-bubble .katex { font-size: 1.05em; }
+
+/* message actions & metadata */
+.msg-actions { display: inline-flex; gap: 6px; margin-left: 8px; vertical-align: middle; opacity: 0; transition: opacity .15s; }
+.msg-row:hover .msg-actions, .msg-actions:focus-within { opacity: 1; }
+.msg-action-btn {
+  width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: 0.5px solid var(--border); border-radius: 50%;
+  color: var(--text3); font-size: 16px; line-height: 1; padding: 0; cursor: pointer; font-family: inherit;
+}
+.msg-action-btn:hover { border-color: var(--border2); color: var(--text2); }
+.msg-action-btn:disabled { opacity: .35; cursor: not-allowed; }
+.msg-meta { color: var(--text3); font-size: 11px; margin-top: 5px; display: flex; align-items: center; }
 
 /* code block */
 .msg-bubble pre {
@@ -287,6 +314,33 @@ textarea.sys-textarea { min-height: 70px; resize: vertical; line-height: 1.5; }
 }
 .copy-btn:hover  { border-color: var(--border2); color: var(--text2); }
 .copy-btn.copied { color: var(--green); border-color: rgba(62,207,142,.3); }
+.preview-btn { margin-left: 4px; }
+.preview-modal {
+  display: none; position: fixed; top: 0; right: 0; bottom: 0; z-index: 600;
+  width: min(48vw, 720px); padding: 0;
+  background: var(--bg2); border-left: 0.5px solid var(--border2);
+}
+.preview-modal.open { display: block; }
+.preview-dialog {
+  width: 100%; height: 100%;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--bg2); border: 0.5px solid var(--border2); border-radius: var(--r);
+  box-shadow: 0 20px 60px rgba(0,0,0,.55);
+}
+.preview-toolbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 0.5px solid var(--border); }
+.preview-title { flex: 1; color: var(--text2); font-size: 12px; }
+.preview-close { width: 28px; height: 28px; padding: 0; }
+.preview-toolbar .hdr-btn { font-size: 11px; padding: 5px 8px; }
+.preview-body { flex: 1; display: flex; min-height: 0; }
+#preview-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+.preview-source { display: none; width: 42%; overflow: auto; padding: 14px; border-left: 0.5px solid var(--border); background: var(--bg3); color: var(--text); font: 12px/1.6 monospace; white-space: pre-wrap; }
+.preview-dialog.split .preview-source { display: block; }
+.preview-dialog.split #preview-frame { width: 58%; }
+body.preview-open #messages { padding-right: min(48vw, 720px); }
+@media (max-width: 760px) {
+  .preview-modal { width: 100%; }
+  body.preview-open #messages { padding-right: 0; }
+}
 .msg-bubble pre code {
   display: block; padding: 12px 14px;
   overflow: visible; min-width: max-content;
@@ -375,7 +429,7 @@ textarea.sys-textarea { min-height: 70px; resize: vertical; line-height: 1.5; }
   <div class="model-status" id="model-status">モデル未選択</div>
   <div class="perf-badges" id="perf-badges" style="display:none;"></div>
   <div class="model-dropdown" id="model-dropdown">
-    <button class="model-dropdown-btn" id="model-dropdown-btn">
+    <button class="model-dropdown-btn" id="model-dropdown-btn" aria-haspopup="listbox" aria-expanded="false">
       <span class="btn-label" id="model-btn-label">── モデルを選択 ──</span>
       <span class="chevron">▼</span>
     </button>
@@ -415,6 +469,16 @@ textarea.sys-textarea { min-height: 70px; resize: vertical; line-height: 1.5; }
       <textarea class="sys-textarea" id="sys-prompt-input" placeholder="例: You are a helpful assistant. Answer in Japanese."></textarea>
     </div>
     <button class="btn-save" id="save-settings-btn" style="width:100%;margin-top:4px;">設定を保存</button>
+    <div class="export-actions">
+      <button class="hdr-btn" id="export-md-btn">Markdown出力</button>
+      <button class="hdr-btn" id="export-json-btn">JSON出力</button>
+    </div>
+    <div class="file-actions">
+      <button class="hdr-btn" id="import-json-btn">JSON復元</button>
+      <button class="hdr-btn" id="load-files-btn">ファイル読込</button>
+    </div>
+    <input type="file" id="json-file-input" accept=".json,application/json" hidden>
+    <input type="file" id="text-file-input" accept=".txt,.md,.html,.htm,.css,.js,.mjs,.ts,.csv,.json,text/*" multiple hidden>
     <button id="refresh-models-btn" style="width:100%;margin-top:6px;background:transparent;border:0.5px solid var(--border2);border-radius:var(--rs);color:var(--text2);font-size:12px;padding:7px;cursor:pointer;font-family:inherit;" onclick="loadModels(true);$('settings-panel').classList.remove('open');showToast('モデル一覧を再取得しました', false);">↺ モデル一覧を再取得</button>
   </div>
 </header>
@@ -443,7 +507,22 @@ textarea.sys-textarea { min-height: 70px; resize: vertical; line-height: 1.5; }
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div class="preview-modal" id="preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+  <div class="preview-dialog" id="preview-dialog">
+    <div class="preview-toolbar">
+      <span class="preview-title" id="preview-title">コードプレビュー</span>
+      <button class="hdr-btn" id="preview-split-btn">コード表示</button>
+      <button class="hdr-btn" id="preview-new-tab-btn">新しいタブ</button>
+      <button class="hdr-btn preview-close" id="preview-close" aria-label="プレビューを閉じる">×</button>
+    </div>
+    <div class="preview-body">
+      <iframe id="preview-frame" src="about:blank" sandbox="allow-scripts"></iframe>
+      <pre class="preview-source" id="preview-source"></pre>
+    </div>
+  </div>
+</div>
 
 <script>
 /* ═══════════════════════════════════════════
@@ -455,11 +534,22 @@ let apiKey      = localStorage.getItem('or_api_key')      || '';
 let systemPrompt= localStorage.getItem('or_sys_prompt')   || '';
 let currentModel= localStorage.getItem('or_model')        || '';
 let latencyUnit = localStorage.getItem('or_latency_unit') || 'ms';
+let favoriteModels = readFavoriteModels();
 let freeModels  = [];   // { id, name, ttft, tps }
 let messages    = [];   // { role, content }
 let isStreaming  = false;
 let abortCtrl   = null;
 let toastTimer  = null;
+let activeRequest = null;
+
+function readFavoriteModels() {
+  try {
+    const value = JSON.parse(localStorage.getItem('or_favorite_models') || '[]');
+    return Array.isArray(value) ? value.filter(id => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 /* ═══════════════════════════════════════════
    Init
@@ -485,6 +575,13 @@ document.addEventListener('click', e => {
     $('settings-panel').classList.remove('open');
   if (!$('model-dropdown').contains(e.target))
     closeDropdown();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    $('settings-panel').classList.remove('open');
+    closeDropdown();
+  }
 });
 
 function saveSettings() {
@@ -516,6 +613,13 @@ $('save-settings-btn').addEventListener('click', () => {
   $('settings-panel').classList.remove('open');
   if (apiKey) loadModels(true);
 });
+
+$('export-md-btn').addEventListener('click', () => downloadConversation('markdown'));
+$('export-json-btn').addEventListener('click', () => downloadConversation('json'));
+$('import-json-btn').addEventListener('click', () => $('json-file-input').click());
+$('load-files-btn').addEventListener('click', () => $('text-file-input').click());
+$('json-file-input').addEventListener('change', importConversationFile);
+$('text-file-input').addEventListener('change', loadTextFiles);
 
 /* ═══════════════════════════════════════════
    Latency unit
@@ -553,6 +657,7 @@ $('model-dropdown-btn').addEventListener('click', e => {
   if (isOpen) { closeDropdown(); } else {
     $('model-dropdown-list').classList.add('open');
     $('model-dropdown-btn').classList.add('open');
+    $('model-dropdown-btn').setAttribute('aria-expanded', 'true');
     $('model-search').focus();
   }
 });
@@ -564,6 +669,7 @@ $('model-search').addEventListener('input', () => {
 function closeDropdown() {
   $('model-dropdown-list').classList.remove('open');
   $('model-dropdown-btn').classList.remove('open');
+  $('model-dropdown-btn').setAttribute('aria-expanded', 'false');
 }
 
 function safeId(id) { return id.replace(/[^a-z0-9]/gi, '_'); }
@@ -572,7 +678,7 @@ function renderDropdownItems(query) {
   const q = query.toLowerCase();
   const list = q
     ? freeModels.filter(m => m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q))
-    : freeModels;
+    : [...freeModels].sort((a, b) => Number(isFavorite(b.id)) - Number(isFavorite(a.id)) || a.name.localeCompare(b.name));
 
   if (!list.length) {
     $('model-dropdown-items').innerHTML = '<div class="dropdown-loading">一致するモデルなし</div>';
@@ -581,7 +687,10 @@ function renderDropdownItems(query) {
 
   $('model-dropdown-items').innerHTML = list.map(m => `
     <div class="dropdown-item${m.id === currentModel ? ' selected' : ''}" data-id="${m.id}">
-      <span class="item-name">${m.name}</span>
+      <span class="item-name-row">
+        <button class="favorite-btn${isFavorite(m.id) ? ' active' : ''}" data-favorite-id="${m.id}" aria-label="${isFavorite(m.id) ? 'お気に入りから削除' : 'お気に入りに追加'}">${isFavorite(m.id) ? '★' : '☆'}</button>
+        <span class="item-name">${escHtml(m.name)}</span>
+      </span>
       <div class="item-perf">
         <div class="item-stat">
           <span class="stat-val" id="dd-ttft-${safeId(m.id)}">${fmtTTFT(m.ttft)}</span>
@@ -598,6 +707,24 @@ function renderDropdownItems(query) {
   $('model-dropdown-items').querySelectorAll('.dropdown-item').forEach(el => {
     el.addEventListener('click', () => selectModel(el.dataset.id));
   });
+  $('model-dropdown-items').querySelectorAll('[data-favorite-id]').forEach(el => {
+    el.addEventListener('click', event => {
+      event.stopPropagation();
+      toggleFavorite(el.dataset.favoriteId);
+    });
+  });
+}
+
+function isFavorite(id) {
+  return favoriteModels.includes(id);
+}
+
+function toggleFavorite(id) {
+  favoriteModels = isFavorite(id)
+    ? favoriteModels.filter(modelId => modelId !== id)
+    : [...favoriteModels, id];
+  localStorage.setItem('or_favorite_models', JSON.stringify(favoriteModels));
+  renderDropdownItems($('model-search').value);
 }
 
 function selectModel(id) {
@@ -780,7 +907,7 @@ async function sendMessage() {
   if (es) es.remove();
 
   messages.push({ role: 'user', content: text });
-  appendMessage('user', text);
+  appendMessage('user', text, false, messages.length - 1);
   textarea.value = '';
   textarea.style.height = 'auto';
 
@@ -788,9 +915,11 @@ async function sendMessage() {
   const bubble = aiRow.querySelector('.msg-bubble');
 
   isStreaming = true;
+  activeRequest = { startedAt: performance.now(), firstTokenAt: null, usage: null };
   abortCtrl   = new AbortController();
   updateSendBtn();
   $('stop-btn').classList.add('visible');
+  updateMessageActions();
 
   if (!apiKey) {
     bubble.innerHTML = '<span style="color:var(--red);">APIキーが設定されていません。⚙ から設定してください。</span>';
@@ -801,6 +930,7 @@ async function sendMessage() {
   const payload = {
     model: currentModel,
     stream: true,
+    stream_options: { include_usage: true },
     messages: [
       ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
       ...messages
@@ -843,11 +973,15 @@ async function sendMessage() {
         const chunk = line.slice(6).trim();
         if (chunk === '[DONE]') break;
         try {
-          const delta = JSON.parse(chunk).choices?.[0]?.delta?.content;
+          const parsed = JSON.parse(chunk);
+          if (parsed.usage) activeRequest.usage = parsed.usage;
+          const delta = parsed.choices?.[0]?.delta?.content;
           if (delta) {
             if (!started) { bubble.innerHTML = ''; started = true; }
+            if (activeRequest.firstTokenAt === null) activeRequest.firstTokenAt = performance.now();
             fullText += delta;
             bubble.innerHTML = renderMarkdown(fullText);
+            renderMath(bubble);
             highlightNew(bubble);
             scrollBottom();
           }
@@ -855,12 +989,17 @@ async function sendMessage() {
       }
     }
     messages.push({ role: 'assistant', content: fullText });
+    renderMath(bubble);
+    highlightNew(bubble);
+    setResponseMeta(bubble, activeRequest);
 
   } catch (err) {
     if (err.name === 'AbortError') {
       if (fullText) {
         bubble.innerHTML = renderMarkdown(fullText) + '<br><span style="color:var(--text3);font-size:12px;">— 停止しました</span>';
+        renderMath(bubble);
         highlightNew(bubble);
+        setResponseMeta(bubble, activeRequest, true);
         messages.push({ role: 'assistant', content: fullText });
       } else {
         aiRow.remove();
@@ -879,17 +1018,20 @@ async function sendMessage() {
 function finishStream() {
   isStreaming = false;
   abortCtrl   = null;
+  activeRequest = null;
   updateSendBtn();
   $('stop-btn').classList.remove('visible');
+  updateMessageActions();
   scrollBottom();
 }
 
 /* ═══════════════════════════════════════════
    DOM helpers
 ═══════════════════════════════════════════ */
-function appendMessage(role, text, streaming = false) {
+function appendMessage(role, text, streaming = false, messageIndex = -1) {
   const row    = document.createElement('div');
   row.className = 'msg-row ' + role;
+  if (messageIndex >= 0) row.dataset.messageIndex = messageIndex;
 
   const avatar = document.createElement('div');
   avatar.className = 'avatar ' + role;
@@ -901,16 +1043,93 @@ function appendMessage(role, text, streaming = false) {
   if (streaming) {
     bubble.innerHTML = '<div class="typing-dot"><span></span><span></span><span></span></div>';
   } else {
-    role === 'user'
+      role === 'user'
       ? (bubble.textContent = text)
       : (bubble.innerHTML   = renderMarkdown(text));
+    if (role === 'ai') renderMath(bubble);
   }
 
   row.appendChild(avatar);
   row.appendChild(bubble);
+  addMessageActions(row, role, messageIndex);
   $('messages').appendChild(row);
   scrollBottom(true);
   return row;
+}
+
+function addMessageActions(row, role, messageIndex) {
+  const actions = document.createElement('div');
+  actions.className = 'msg-actions';
+  if (role === 'user') {
+    const editButton = document.createElement('button');
+    editButton.className = 'msg-action-btn';
+    editButton.textContent = '編集';
+    editButton.setAttribute('aria-label', 'メッセージを編集');
+    editButton.addEventListener('click', () => editMessage(row, messageIndex));
+    actions.appendChild(editButton);
+  } else {
+    const regenerateButton = document.createElement('button');
+    regenerateButton.className = 'msg-action-btn';
+    regenerateButton.textContent = '↻';
+    regenerateButton.setAttribute('aria-label', '回答を再生成');
+    regenerateButton.addEventListener('click', () => regenerateMessage(row));
+    actions.appendChild(regenerateButton);
+  }
+  row.appendChild(actions);
+}
+
+function updateMessageActions() {
+  document.querySelectorAll('.msg-action-btn').forEach(button => {
+    button.disabled = isStreaming;
+  });
+}
+
+function editMessage(row, messageIndex) {
+  if (isStreaming || messageIndex < 0) return;
+  const message = messages[messageIndex];
+  if (!message || message.role !== 'user') return;
+  messages = messages.slice(0, messageIndex);
+  removeRowsFrom(row);
+  textarea.value = message.content;
+  textarea.dispatchEvent(new Event('input'));
+  textarea.focus();
+  showToast('メッセージを編集できます', false);
+}
+
+function regenerateMessage(row) {
+  if (isStreaming) return;
+  const userRow = row.previousElementSibling;
+  const messageIndex = Number(userRow?.dataset.messageIndex);
+  const message = messages[messageIndex];
+  if (!message || message.role !== 'user') return;
+  messages = messages.slice(0, messageIndex);
+  removeRowsFrom(userRow);
+  textarea.value = message.content;
+  textarea.dispatchEvent(new Event('input'));
+  sendMessage();
+}
+
+function removeRowsFrom(startRow) {
+  const rows = [...$('messages').querySelectorAll('.msg-row')];
+  const startIndex = rows.indexOf(startRow);
+  if (startIndex >= 0) rows.slice(startIndex).forEach(row => row.remove());
+}
+
+function setResponseMeta(bubble, request, stopped = false) {
+  if (!request) return;
+  const meta = document.createElement('div');
+  meta.className = 'msg-meta';
+  const elapsed = ((performance.now() - request.startedAt) / 1000).toFixed(1);
+  const firstToken = request.firstTokenAt
+    ? ' · 初回 ' + ((request.firstTokenAt - request.startedAt) / 1000).toFixed(1) + 's'
+    : '';
+  const usage = request.usage?.total_tokens != null
+    ? ' · ' + request.usage.total_tokens + ' tokens'
+    : '';
+  meta.textContent = (stopped ? '停止 · ' : '') + elapsed + 's' + firstToken + usage;
+  bubble.appendChild(meta);
+  const actions = bubble.closest('.msg-row')?.querySelector('.msg-actions');
+  if (actions) meta.appendChild(actions);
 }
 
 function isAtBottom() {
@@ -927,6 +1146,37 @@ function highlightNew(container) {
   container.querySelectorAll('pre code:not([data-highlighted])').forEach(el => hljs.highlightElement(el));
 }
 
+function renderMath(container) {
+  if (typeof renderMathInElement !== 'function') {
+    window.setTimeout(() => renderMath(container), 50);
+    return;
+  }
+  normalizeMathDelimiters(container);
+  renderMathInElement(container, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true },
+      { left: '\\[', right: '\\]', display: true },
+      { left: '\\(', right: '\\)', display: false },
+      { left: '$', right: '$', display: false }
+    ],
+    throwOnError: false,
+    trust: false,
+    strict: 'ignore',
+    ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+  });
+}
+
+function normalizeMathDelimiters(container) {
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) {
+    if (!walker.currentNode.parentElement.closest('pre, code')) nodes.push(walker.currentNode);
+  }
+  nodes.forEach(node => {
+    node.nodeValue = node.nodeValue.replace(/\\\\(\[|\]|\(|\))/g, '\\$1');
+  });
+}
+
 /* ═══════════════════════════════════════════
    Markdown renderer
 ═══════════════════════════════════════════ */
@@ -939,11 +1189,14 @@ function renderMarkdown(raw) {
     const idx = blocks.length;
     const id  = 'cb' + Math.random().toString(36).slice(2, 8);
     const lbl = lang || 'code';
+    const preview = isPreviewableLanguage(lang)
+      ? '<button class="copy-btn preview-btn" onclick="previewCode(\'' + id + '\',\'' + lang.toLowerCase() + '\')">統合プレビュー</button>'
+      : '';
     const esc = code.trim().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     blocks.push(
       '<pre><div class="code-header">' +
       '<span class="code-lang">' + lbl + '</span>' +
-      '<button class="copy-btn" onclick="copyCode(\'' + id + '\')">コピー</button>' +
+      '<span><button class="copy-btn" onclick="copyCode(\'' + id + '\')">コピー</button>' + preview + '</span>' +
       '</div><code id="' + id + '" class="language-' + (lang || 'plaintext') + '">' + esc + '</code></pre>'
     );
     return PH + idx + PH;
@@ -1001,6 +1254,10 @@ function renderMarkdown(raw) {
   return text;
 }
 
+function isPreviewableLanguage(lang) {
+  return ['html', 'htm', 'xml', 'javascript', 'js', 'css'].includes((lang || '').toLowerCase());
+}
+
 function escHtml(s) {
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
@@ -1015,6 +1272,182 @@ function copyCode(id) {
     btn.classList.add('copied');
     setTimeout(() => { btn.textContent = 'コピー'; btn.classList.remove('copied'); }, 2000);
   });
+}
+
+function previewCode(id, language) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const bubble = el.closest('.msg-bubble');
+  const blocks = [...(bubble || el.closest('pre')).querySelectorAll('pre code')].map(code => ({
+    source: code.textContent,
+    language: (code.className.match(/language-([\w-]+)/) || [])[1] || 'text'
+  }));
+  const lang = (language || '').toLowerCase();
+  const lt = String.fromCharCode(60);
+  const headClose = lt + '/head>';
+  const bodyClose = lt + '/body>';
+  const htmlBlocks = blocks.filter(block => ['html', 'htm', 'xml'].includes(block.language));
+  const css = blocks.filter(block => block.language === 'css').map(block => block.source).join('\n\n');
+  const javascript = blocks.filter(block => ['javascript', 'js', 'typescript'].includes(block.language)).map(block => block.source).join('\n\n');
+  let srcdoc = htmlBlocks.map(block => block.source).join('\n');
+
+  if (!srcdoc) srcdoc = lt + '!doctype html>' + lt + 'html>' + lt + 'head>' + lt + '/head>' + lt + 'body>' + lt + 'main>統合プレビュー</main>' + lt + '/body>' + lt + '/html>';
+  if (css) {
+    const styleTag = lt + 'style>' + css + lt + '/style>';
+    srcdoc = srcdoc.includes(headClose) ? srcdoc.replace(headClose, styleTag + headClose) : styleTag + srcdoc;
+  }
+  if (javascript) {
+    const scriptTag = lt + 'script>' + javascript + lt + '/script>';
+    srcdoc = srcdoc.includes(bodyClose) ? srcdoc.replace(bodyClose, scriptTag + bodyClose) : srcdoc + scriptTag;
+  }
+
+  $('preview-title').textContent = blocks.length > 1 ? '統合コードプレビュー (' + blocks.length + 'ブロック)' : lang.toUpperCase() + ' プレビュー';
+  $('preview-frame').setAttribute('src', 'about:blank');
+  $('preview-frame').srcdoc = srcdoc;
+  $('preview-source').textContent = blocks.map(block => '--- ' + block.language + ' ---\n' + block.source).join('\n\n');
+  $('preview-dialog').classList.remove('split');
+  document.body.classList.add('preview-open');
+  $('preview-modal').classList.add('open');
+}
+
+function closePreview() {
+  $('preview-modal').classList.remove('open');
+  $('preview-dialog').classList.remove('split');
+  document.body.classList.remove('preview-open');
+  $('preview-frame').setAttribute('src', 'about:blank');
+  $('preview-frame').srcdoc = '';
+}
+
+$('preview-close').addEventListener('click', closePreview);
+$('preview-split-btn').addEventListener('click', () => {
+  $('preview-dialog').classList.toggle('split');
+});
+$('preview-new-tab-btn').addEventListener('click', () => {
+  const tab = window.open('about:blank', '_blank');
+  if (!tab) {
+    showToast('新しいタブがブロックされました', true);
+    return;
+  }
+  tab.document.open();
+  tab.document.write($('preview-frame').srcdoc);
+  tab.document.close();
+});
+$('preview-modal').addEventListener('click', event => {
+  if (event.target === $('preview-modal')) closePreview();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && $('preview-modal').classList.contains('open')) closePreview();
+});
+
+function downloadConversation(format) {
+  if (!messages.length) {
+    showToast('出力する会話がありません', true);
+    return;
+  }
+
+  const model = freeModels.find(item => item.id === currentModel);
+  const timestamp = new Date();
+  const stamp = timestamp.toISOString().replace(/[.:]/g, '-');
+  let content;
+  let type;
+  let extension;
+
+  if (format === 'json') {
+    content = JSON.stringify({
+      version: 1,
+      exportedAt: timestamp.toISOString(),
+      model: currentModel || null,
+      modelName: model?.name || null,
+      systemPrompt: systemPrompt || '',
+      messages
+    }, null, 2);
+    type = 'application/json;charset=utf-8';
+    extension = 'json';
+  } else {
+    const title = model?.name || currentModel || 'OpenRouter Chat';
+    content = '# ' + title + '\n\n' + messages.map(message => {
+      const label = message.role === 'user' ? 'User' : 'Assistant';
+      return '## ' + label + '\n\n' + message.content;
+    }).join('\n\n');
+    type = 'text/markdown;charset=utf-8';
+    extension = 'md';
+  }
+
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'openrouter-chat-' + stamp + '.' + extension;
+  link.click();
+  URL.revokeObjectURL(url);
+  showToast(format === 'json' ? 'JSONを書き出しました' : 'Markdownを書き出しました', false);
+}
+
+async function importConversationFile(event) {
+  const file = event.target.files?.[0];
+  event.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data.messages) || data.messages.some(message => !['user', 'assistant'].includes(message.role) || typeof message.content !== 'string')) {
+      throw new Error('messages形式が正しくありません');
+    }
+    messages = data.messages.map(message => ({ role: message.role, content: message.content }));
+    if (typeof data.systemPrompt === 'string') {
+      systemPrompt = data.systemPrompt;
+      $('sys-prompt-input').value = systemPrompt;
+      localStorage.setItem('or_sys_prompt', systemPrompt);
+    }
+    if (typeof data.model === 'string' && data.model) {
+      currentModel = data.model;
+      localStorage.setItem('or_model', currentModel);
+    }
+    renderConversation();
+    showToast('会話を復元しました（APIキーは復元しません）', false);
+  } catch (error) {
+    showToast('JSON復元に失敗しました: ' + error.message, true);
+  }
+}
+
+async function loadTextFiles(event) {
+  const files = [...(event.target.files || [])];
+  event.target.value = '';
+  if (!files.length) return;
+  try {
+    const parts = await Promise.all(files.map(async file => {
+      const language = languageFromFilename(file.name);
+      return '### ' + file.name + '\n```' + language + '\n' + await file.text() + '\n```';
+    }));
+    const addition = parts.join('\n\n');
+    textarea.value = textarea.value.trim() ? textarea.value.trimEnd() + '\n\n' + addition : addition;
+    textarea.dispatchEvent(new Event('input'));
+    textarea.focus();
+    showToast(files.length + '個のファイルを読み込みました', false);
+  } catch (error) {
+    showToast('ファイル読込に失敗しました: ' + error.message, true);
+  }
+}
+
+function languageFromFilename(name) {
+  const extension = name.split('.').pop().toLowerCase();
+  return ({ html: 'html', htm: 'html', css: 'css', js: 'javascript', mjs: 'javascript', ts: 'typescript', json: 'json', md: 'markdown', csv: 'text', txt: 'text' })[extension] || 'text';
+}
+
+function renderConversation() {
+  $('messages').innerHTML = '';
+  messages.forEach((message, index) => appendMessage(message.role === 'assistant' ? 'ai' : 'user', message.content, false, index));
+  if (!messages.length) renderEmptyState();
+  const model = freeModels.find(item => item.id === currentModel);
+  if (model) {
+    $('model-btn-label').textContent = model.name;
+    $('model-status').textContent = '✓ ' + model.name;
+    $('model-status').className = 'model-status ok';
+  }
+  updateSendBtn();
+}
+
+function renderEmptyState() {
+  $('messages').innerHTML = '<div id="empty-state"><div class="big">✦</div><div class="name">OpenRouter Chat</div><div>モデルを選択してメッセージを送信してください</div></div>';
 }
 
 /* ═══════════════════════════════════════════
