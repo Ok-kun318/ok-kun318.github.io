@@ -1,0 +1,2231 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ledger</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#09090b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ledger">
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="alternate icon" href="./icons/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" sizes="180x180">
+
+  
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              bg: 'var(--bg)',
+              card: 'var(--card)',
+              elevated: 'var(--elevated)',
+              border: 'var(--border)',
+              text: 'var(--text)',
+              muted: 'var(--muted)',
+              accent: 'var(--accent)',
+              income: 'var(--income)',
+              expense: 'var(--expense)',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* AIっぽいグラデーションや強い影を避け、無彩色＋1アクセントでシャープに設計 */
+    :root {
+      --bg: #fafafa;
+      --card: #ffffff;
+      --elevated: #f4f4f5;
+      --border: #e4e4e7;
+      --text: #09090b;
+      --muted: #71717a;
+      --accent: #18181b;
+      --accent-fg: #fafafa;
+      --income: #059669;
+      --expense: #e11d48;
+    }
+
+    html.dark {
+      --bg: #09090b;
+      --card: #121215;
+      --elevated: #1c1c21;
+      --border: #27272a;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --accent: #f4f4f5;
+      --accent-fg: #09090b;
+      --income: #34d399;
+      --expense: #fb7185;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      overscroll-behavior-y: none;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    /* スクロールバー控えめ */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 9999px;
+    }
+
+    .card {
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: var(--accent-fg);
+    }
+    .btn-primary:hover {
+      opacity: 0.9;
+    }
+
+    .btn-secondary {
+      background-color: var(--elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover {
+      border-color: var(--muted);
+    }
+
+    .input-field {
+      background-color: var(--elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: var(--muted);
+    }
+
+    .nav-item.active {
+      color: var(--text);
+    }
+    .nav-item {
+      color: var(--muted);
+    }
+
+    .fade-in {
+      animation: fadeIn 0.18s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* セーフエリア対応 */
+    .pb-safe {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+
+    /* 独自ドロップダウン */
+    .custom-select {
+      position: relative;
+      display: inline-block;
+    }
+    .custom-select-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      min-width: 112px;
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35);
+      z-index: 40;
+    }
+    .custom-select-option {
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text);
+      transition: background-color 0.12s;
+    }
+    .custom-select-option:hover {
+      background-color: var(--elevated);
+    }
+    .custom-select-option.selected {
+      background-color: var(--elevated);
+      font-weight: 600;
+    }
+
+    /* 記録モーダル用（画面の約9割の高さ） */
+    .modal-sheet-tall {
+      min-height: 88vh;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+    }
+    @media (min-width: 640px) {
+      .modal-sheet-tall {
+        min-height: 600px;
+        max-height: 90vh;
+      }
+    }
+
+    /* PINドット */
+    .pin-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      border: 1.5px solid var(--muted);
+      transition: background-color 0.15s, border-color 0.15s, transform 0.15s;
+    }
+    .pin-dot.filled {
+      background-color: var(--text);
+      border-color: var(--text);
+      transform: scale(1.1);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- アプリロック画面（PIN＋生体認証） -->
+  <div id="lock-screen" class="hidden fixed inset-0 z-[100] bg-[var(--bg)] flex flex-col items-center justify-center px-6">
+    <div class="w-full max-w-xs flex flex-col items-center">
+      <div class="w-11 h-11 rounded-xl bg-[var(--accent)] text-[var(--accent-fg)] flex items-center justify-center mb-4">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        </svg>
+      </div>
+      <h2 class="text-base font-semibold tracking-tight">Ledger</h2>
+      <p id="lock-message" class="text-xs text-[var(--muted)] mt-1.5 mb-6">PINを入力してロック解除</p>
+
+      <!-- 4桁ドット -->
+      <div id="pin-dots" class="flex items-center gap-4 mb-8">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+
+      <!-- テンキー -->
+      <div class="grid grid-cols-3 gap-3 w-full">
+        <button onclick="pressPinKey('1')" class="h-14 rounded-xl card text-lg font-medium tabular hover:bg-[var(--elevated)] active:scale-95 transition">1</button>
+        <button onclick="pressPinKey('2')" class="h-14 rounded-xl card text-lg font-medium tabular hover:bg-[var(--elevated)] active:scale-95 transition">2</button>
+        <button onclick="pressPinKey('3')" class="h-14 rounded-xl card text-lg font-medium tabular hover:bg-[var(--elevated)] active:scale-95 transition">3</button>
+        <button onclick="pressPinKey('4')" class="h-14 rounded-xl card text-lg font-medium tabular hover:bg-[var(--elevated)] active:scale-95 transition">4</button>
+        <button onclick="pressPinKey('5')" class="h-14 rounded-xl card text-lg font-medium tabular hover:bg-[var(--elevated)] active:scale-95 transition">5</button>
+        <button onclick="pressPinKey('6')" class="h-14 rounded-xl card text-lg font-medium tabular hover:bg-[var(--elevated)] active:scale-95 transition">6</button>
+        <button onclick="pressPinKey('7')" class="h-14 rounded-xl card text-lg font-medium tabular hover:bg-[var(--elevated)] active:scale-95 transition">7</button>
+        <button onclick="pressPinKey('8')" class="h-14 rounded-xl card text-lg font-medium tabular hover:bg-[var(--elevated)] active:scale-95 transition">8</button>
+        <button onclick="pressPinKey('9')" class="h-14 rounded-xl card text-lg font-medium tabular hover:bg-[var(--elevated)] active:scale-95 transition">9</button>
+        <button id="lock-biometric-btn" onclick="unlockWithBiometric()" class="h-14 rounded-xl card flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--elevated)] active:scale-95 transition" title="生体認証で解除" aria-label="生体認証で解除">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+            <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+            <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+            <path d="M2 12a10 10 0 0 1 18-6"/>
+            <path d="M2 16h.01"/>
+            <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+            <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+            <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+            <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+          </svg>
+        </button>
+        <button onclick="pressPinKey('0')" class="h-14 rounded-xl card text-lg font-medium tabular hover:bg-[var(--elevated)] active:scale-95 transition">0</button>
+        <button onclick="pressPinKey('del')" class="h-14 rounded-xl card flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--elevated)] active:scale-95 transition" aria-label="1文字削除">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/>
+            <line x1="18" y1="9" x2="12" y2="15"/>
+            <line x1="12" y1="9" x2="18" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- アプリ全体コンテナ -->
+  <div class="mx-auto max-w-2xl min-h-screen flex flex-col pb-24">
+    <!-- ヘッダー -->
+    <header class="sticky top-0 z-20 px-4 sm:px-6 h-14 flex items-center justify-between border-b border-[var(--border)] bg-[var(--bg)]/90 backdrop-blur-md">
+      <div class="flex items-center gap-2.5">
+        <span class="font-semibold tracking-tight text-base">Ledger</span>
+        <span id="header-period-badge" class="hidden sm:inline-flex text-[11px] px-2 py-0.5 rounded-full bg-[var(--elevated)] border border-[var(--border)] text-[var(--muted)] tabular"></span>
+      </div>
+
+      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-1.5">
+        <!-- テーマ切替 -->
+        <button id="theme-toggle" class="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--elevated)] transition" aria-label="テーマ切替" title="テーマ切替">
+          <span id="theme-icon"></span>
+        </button>
+        <!-- クイック追加（アイコンのみ） -->
+        <button onclick="openTxModal()" class="btn-primary w-8 h-8 rounded-lg flex items-center justify-center transition" aria-label="記録" title="記録">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 px-4 sm:px-6 pt-5 space-y-5">
+
+      <!-- ==================== ホームタブ ==================== -->
+      <section id="tab-home" class="space-y-4 fade-in">
+        <!-- 総資産カード -->
+        <div class="card p-5">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-medium text-[var(--muted)]">総資産</p>
+            <button onclick="switchTab('analytics')" class="text-xs text-[var(--muted)] hover:text-[var(--text)] flex items-center gap-1 transition">
+              推移
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+          <p id="home-net-worth" class="mt-1.5 text-3xl sm:text-4xl font-semibold tabular">¥0</p>
+
+          <!-- 今期サマリー -->
+          <div class="mt-5 pt-4 border-t border-[var(--border)] grid grid-cols-3 gap-3">
+            <div>
+              <p class="text-[11px] text-[var(--muted)]">今期 収入</p>
+              <p id="home-income" class="mt-0.5 text-sm sm:text-base font-medium tabular text-[var(--income)]">¥0</p>
+            </div>
+            <div>
+              <p class="text-[11px] text-[var(--muted)]">今期 支出</p>
+              <p id="home-expense" class="mt-0.5 text-sm sm:text-base font-medium tabular text-[var(--expense)]">¥0</p>
+            </div>
+            <div>
+              <p class="text-[11px] text-[var(--muted)]">今期 収支</p>
+              <p id="home-balance" class="mt-0.5 text-sm sm:text-base font-medium tabular">¥0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 予算プログレス -->
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <div>
+              <p class="text-xs font-medium text-[var(--muted)]" id="home-period-label">今月の予算</p>
+              <p class="text-sm font-medium mt-0.5 tabular">
+                あと <span id="home-budget-remaining" class="font-semibold">¥0</span> 使えます
+              </p>
+            </div>
+            <p class="text-xs text-[var(--muted)] tabular">
+              <span id="home-budget-used">¥0</span> / <span id="home-budget-total">¥0</span>
+            </p>
+          </div>
+          <div class="h-2 w-full bg-[var(--elevated)] rounded-full overflow-hidden">
+            <div id="home-budget-bar" class="h-full rounded-full transition-all duration-300" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- 最近の記録 -->
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
+            <h2 class="text-sm font-medium">最近の記録</h2>
+            <span id="home-tx-count" class="text-[11px] text-[var(--muted)] tabular"></span>
+          </div>
+          <div id="home-tx-list" class="divide-y divide-[var(--border)]"></div>
+        </div>
+      </section>
+
+      <!-- ==================== カレンダータブ ==================== -->
+      <section id="tab-calendar" class="hidden space-y-4 fade-in">
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-4">
+            <button onclick="changeCalendarMonth(-1)" class="p-1.5 rounded-lg btn-secondary" aria-label="前月">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <h2 id="cal-month-title" class="text-sm font-semibold tabular"></h2>
+            <button onclick="changeCalendarMonth(1)" class="p-1.5 rounded-lg btn-secondary" aria-label="翌月">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1 text-center text-[11px] text-[var(--muted)] mb-2">
+            <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
+          </div>
+          <div id="cal-grid" class="grid grid-cols-7 gap-1"></div>
+        </div>
+
+        <!-- 選択日の明細 -->
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
+            <h3 id="cal-selected-date-title" class="text-sm font-medium tabular">選択日</h3>
+            <button onclick="openTxModal(null, state.selectedDate)" class="text-xs font-medium px-2.5 py-1 rounded-md btn-secondary">
+              ＋ 追加
+            </button>
+          </div>
+          <div id="cal-day-list" class="divide-y divide-[var(--border)]"></div>
+        </div>
+      </section>
+
+      <!-- ==================== グラフ（分析）タブ ==================== -->
+      <section id="tab-analytics" class="hidden space-y-4 fade-in">
+        <!-- 期間フィルタ（独自ドロップダウン） -->
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-base font-semibold tracking-tight">分析</h2>
+          <div id="period-dropdown" class="custom-select">
+            <button type="button" onclick="togglePeriodDropdown(event)" class="input-field text-xs font-medium px-3 py-2 flex items-center gap-2 hover:border-[var(--muted)] transition min-w-[82px] justify-between" aria-label="表示期間">
+              <span id="period-dropdown-label" class="tabular">1Y</span>
+              <svg class="w-3.5 h-3.5 text-[var(--muted)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div id="period-dropdown-menu" class="custom-select-menu hidden">
+              <button type="button" class="custom-select-option" data-value="3y" onclick="selectAnalyticsPeriod('3y')"><span>3Y</span><span class="check text-[10px]"></span></button>
+              <button type="button" class="custom-select-option" data-value="2y" onclick="selectAnalyticsPeriod('2y')"><span>2Y</span><span class="check text-[10px]"></span></button>
+              <button type="button" class="custom-select-option" data-value="1y" onclick="selectAnalyticsPeriod('1y')"><span>1Y</span><span class="check text-[10px]"></span></button>
+              <button type="button" class="custom-select-option" data-value="6m" onclick="selectAnalyticsPeriod('6m')"><span>6M</span><span class="check text-[10px]"></span></button>
+              <button type="button" class="custom-select-option" data-value="3m" onclick="selectAnalyticsPeriod('3m')"><span>3M</span><span class="check text-[10px]"></span></button>
+              <button type="button" class="custom-select-option" data-value="1m" onclick="selectAnalyticsPeriod('1m')"><span>1M</span><span class="check text-[10px]"></span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 総資産推移（折れ線グラフ） -->
+        <div class="card p-4">
+          <div class="flex items-baseline justify-between mb-3">
+            <div>
+              <p class="text-xs text-[var(--muted)]">総資産推移</p>
+              <p id="analytics-networth-latest" class="text-xl font-semibold tabular mt-0.5">¥0</p>
+            </div>
+            <p id="analytics-networth-diff" class="text-xs font-medium tabular"></p>
+          </div>
+          <div class="relative h-56 w-full">
+            <canvas id="chart-networth"></canvas>
+          </div>
+        </div>
+
+        <!-- 収支推移（棒グラフ） -->
+        <div class="card p-4">
+          <p class="text-xs text-[var(--muted)] mb-3">収入・支出の推移</p>
+          <div class="relative h-52 w-full">
+            <canvas id="chart-cashflow"></canvas>
+          </div>
+        </div>
+
+        <!-- カテゴリ別支出（ドーナツ） -->
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-3">
+            <p class="text-xs text-[var(--muted)]">期間内のカテゴリ別支出</p>
+            <p id="analytics-expense-total" class="text-xs font-medium tabular"></p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <div class="relative h-48 w-full">
+              <canvas id="chart-category"></canvas>
+            </div>
+            <div id="analytics-category-legend" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 目標（貯金・ほしいもの）タブ ==================== -->
+      <section id="tab-goals" class="hidden space-y-4 fade-in">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-semibold tracking-tight">貯金目標・ほしいもの</h2>
+          <button onclick="openGoalModal()" class="btn-primary text-xs font-medium px-3 py-1.5 rounded-lg">
+            ＋ 目標を追加
+          </button>
+        </div>
+
+        <div id="goals-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== 設定タブ ==================== -->
+      <section id="tab-settings" class="hidden space-y-4 fade-in">
+        <!-- 基本設定 -->
+        <div class="card p-4 space-y-4">
+          <h2 class="text-sm font-semibold">基本設定</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-[var(--muted)] mb-1">1ヶ月の予算 (¥)</label>
+              <input id="setting-monthly-budget" type="number" class="input-field w-full px-3 py-2 text-sm tabular" onchange="saveBasicSettings()" />
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--muted)] mb-1">集計開始日（1〜28）</label>
+              <input id="setting-start-day" type="number" min="1" max="28" class="input-field w-full px-3 py-2 text-sm tabular" onchange="saveBasicSettings()" />
+            </div>
+          </div>
+          <p id="setting-period-preview" class="text-[11px] text-[var(--muted)]"></p>
+        </div>
+
+        <!-- セキュリティ（PIN・生体認証） -->
+        <div class="card p-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold">ロック設定</h2>
+            <p id="setting-lock-status" class="text-[11px] text-[var(--muted)] mt-0.5">オフ</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openSecurityModal()" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">設定</button>
+            <button id="setting-lock-now-btn" onclick="showLockScreen()" class="hidden btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">今すぐロック</button>
+          </div>
+        </div>
+
+        <!-- カテゴリ管理 -->
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
+            <h2 class="text-sm font-semibold">カテゴリ管理</h2>
+            <button onclick="openCategoryModal()" class="btn-secondary text-xs font-medium px-2.5 py-1.5 rounded-lg">
+              ＋ 追加
+            </button>
+          </div>
+          <div id="settings-category-list" class="divide-y divide-[var(--border)]"></div>
+        </div>
+
+        <!-- 定期入力 -->
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-semibold">定期入力（固定費・お小遣い）</h2>
+              <p class="text-[11px] text-[var(--muted)] mt-0.5">31日指定の月は末日に自動調整</p>
+            </div>
+            <button onclick="openRecurringModal()" class="btn-secondary text-xs font-medium px-2.5 py-1.5 rounded-lg">
+              ＋ 追加
+            </button>
+          </div>
+          <div id="settings-recurring-list" class="divide-y divide-[var(--border)]"></div>
+        </div>
+
+        <!-- データ管理 -->
+        <div class="card p-4 space-y-3">
+          <div>
+            <h2 class="text-sm font-semibold">データ管理</h2>
+            <p class="text-[11px] text-[var(--muted)] mt-0.5">明示的に削除しない限り、全期間の記録が保持されます。</p>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button onclick="exportJSON()" class="btn-secondary text-xs font-medium py-2 px-3 rounded-lg">JSON書き出し</button>
+            <label class="btn-secondary text-xs font-medium py-2 px-3 rounded-lg text-center cursor-pointer">
+              JSON読み込み
+              <input type="file" accept="application/json" class="hidden" onchange="importJSON(event)" />
+            </label>
+            <button onclick="exportCSV()" class="btn-secondary text-xs font-medium py-2 px-3 rounded-lg">CSV書き出し</button>
+          </div>
+
+          <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
+            <p class="text-xs font-medium text-[var(--muted)]">記録の削除（期間指定 / 全削除）</p>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="delete-from" type="date" class="input-field flex-1 px-2.5 py-1.5 text-xs tabular" />
+              <span class="hidden sm:flex items-center text-xs text-[var(--muted)]">〜</span>
+              <input id="delete-to" type="date" class="input-field flex-1 px-2.5 py-1.5 text-xs tabular" />
+              <button onclick="confirmDeleteRange()" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-500 hover:bg-rose-500/10 transition">
+                期間を指定して削除
+              </button>
+            </div>
+            <div class="flex items-center justify-between pt-2">
+              <div class="flex items-center gap-4">
+                <button onclick="openSetupModal()" class="text-xs text-[var(--muted)] hover:text-[var(--text)] underline underline-offset-2">
+                  初期セットアップ
+                </button>
+                <button onclick="resetToDemoData()" class="text-xs text-[var(--muted)] hover:text-[var(--text)] underline underline-offset-2">
+                  デモデータを再生成
+                </button>
+              </div>
+              <button onclick="confirmDeleteAll()" class="text-xs font-medium text-rose-500 hover:underline underline-offset-2">
+                すべてのデータを削除
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ボトムナビゲーション -->
+    <nav class="fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-md pb-safe">
+      <div class="mx-auto max-w-2xl grid grid-cols-5 h-16">
+        <button data-tab="home" onclick="switchTab('home')" class="nav-item active flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span>ホーム</span>
+        </button>
+        <button data-tab="calendar" onclick="switchTab('calendar')" class="nav-item flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>カレンダー</span>
+        </button>
+        <button data-tab="analytics" onclick="switchTab('analytics')" class="nav-item flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span>分析</span>
+        </button>
+        <button data-tab="goals" onclick="switchTab('goals')" class="nav-item flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+          <span>目標</span>
+        </button>
+        <button data-tab="settings" onclick="switchTab('settings')" class="nav-item flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>設定</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- 汎用モーダルオーバーレイ -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modal-panel" class="w-full sm:max-w-md card rounded-b-none sm:rounded-xl p-5 max-h-[90vh] overflow-y-auto fade-in"></div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-medium shadow-lg transition"></div>
+
+  <script>
+    /* =====================================================================
+       Lucide風 SVGアイコン辞書（外部CDN不要で統一感のあるラインアイコン）
+       ===================================================================== */
+    const ICON_PATHS = {
+      utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+      train: '<rect x="4" y="3" width="16" height="16" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/><circle cx="8" cy="15" r="1"/><circle cx="16" cy="15" r="1"/>',
+      bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+      users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+      gamepad: '<line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="15" y1="13" x2="15.01" y2="13"/><line x1="18" y1="11" x2="18.01" y2="11"/><rect x="2" y="6" width="20" height="12" rx="2"/>',
+      book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+      briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+      wallet: '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>',
+      tag: '<path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><circle cx="7" cy="7" r="1"/>',
+      coffee: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/>',
+      music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+      heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+    };
+
+    const CATEGORY_COLORS = [
+      '#34d399', '#38bdf8', '#818cf8', '#f59e0b',
+      '#fb7185', '#a78bfa', '#2dd4bf', '#94a3b8'
+    ];
+
+    function renderIcon(name, cls = 'w-4 h-4') {
+      const path = ICON_PATHS[name] || ICON_PATHS.tag;
+      return `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+    }
+
+    /* =====================================================================
+       ユーティリティ
+       ===================================================================== */
+    const STORAGE_KEY = 'ledger_prototype_v1';
+
+    function formatYen(n) {
+      const sign = n < 0 ? '-' : '';
+      return `${sign}¥${Math.abs(Math.round(n)).toLocaleString('ja-JP')}`;
+    }
+
+    function toISODate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Math.random().toString(36).slice(2, 9)}_${Date.now().toString(36)}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    /* =====================================================================
+       状態管理 & デモデータ生成（3年分っぽくグラフが映えるデータ）
+       ===================================================================== */
+    const DEFAULT_CATEGORIES = [
+      { id: 'cat_food', name: '食費', type: 'expense', icon: 'utensils', color: '#f59e0b' },
+      { id: 'cat_trans', name: '交通費', type: 'expense', icon: 'train', color: '#38bdf8' },
+      { id: 'cat_daily', name: '日用品', type: 'expense', icon: 'bag', color: '#94a3b8' },
+      { id: 'cat_social', name: '交際費', type: 'expense', icon: 'users', color: '#fb7185' },
+      { id: 'cat_fun', name: '娯楽', type: 'expense', icon: 'gamepad', color: '#818cf8' },
+      { id: 'cat_study', name: '学費・書籍', type: 'expense', icon: 'book', color: '#2dd4bf' },
+      { id: 'cat_work', name: 'バイト代', type: 'income', icon: 'briefcase', color: '#34d399' },
+      { id: 'cat_allow', name: 'お小遣い', type: 'income', icon: 'wallet', color: '#a78bfa' },
+      { id: 'cat_other', name: 'その他', type: 'expense', icon: 'tag', color: '#64748b' },
+    ];
+
+    function buildDemoData() {
+      const today = new Date();
+      const txs = [];
+
+      // 過去36ヶ月分のリアルなデモデータ（少し乱数で波を作る）
+      let seed = 42;
+      const rand = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+
+      for (let m = 35; m >= 0; m--) {
+        const base = new Date(today.getFullYear(), today.getMonth() - m, 1);
+        const daysInMonth = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+
+        // 毎月の定期収入（バイト・お小遣い）
+        const workDay = Math.min(25, daysInMonth);
+        const workDate = new Date(base.getFullYear(), base.getMonth(), workDay);
+        if (workDate <= today) {
+          txs.push({
+            id: uid('tx'),
+            date: toISODate(workDate),
+            type: 'income',
+            amount: 28000 + Math.round(rand() * 22000),
+            categoryId: 'cat_work',
+            memo: 'バイト代',
+          });
+        }
+
+        const allowDate = new Date(base.getFullYear(), base.getMonth(), 1);
+        if (allowDate <= today) {
+          txs.push({
+            id: uid('tx'),
+            date: toISODate(allowDate),
+            type: 'income',
+            amount: 10000,
+            categoryId: 'cat_allow',
+            memo: 'お小遣い',
+          });
+        }
+
+        // 支出（直近3ヶ月は日次グラフが見やすいように多めに生成）
+        const count = m <= 3 ? 16 : 6;
+        const expCats = ['cat_food', 'cat_food', 'cat_trans', 'cat_daily', 'cat_social', 'cat_fun', 'cat_study'];
+        const memos = {
+          cat_food: ['学食ランチ', 'コンビニ', 'カフェ', 'スーパー'],
+          cat_trans: ['電車代', 'バス', 'ICチャージ'],
+          cat_daily: ['文房具', '日用品', 'ドラッグストア'],
+          cat_social: ['友達とごはん', '打ち上げ', 'お茶'],
+          cat_fun: ['サブスク', '映画', 'ゲーム'],
+          cat_study: ['参考書', 'プリント', 'ノート'],
+        };
+
+        for (let i = 0; i < count; i++) {
+          const d = 1 + Math.floor(rand() * daysInMonth);
+          const dt = new Date(base.getFullYear(), base.getMonth(), d);
+          if (dt > today) continue;
+          const catId = expCats[Math.floor(rand() * expCats.length)];
+          const memoPool = memos[catId] || ['メモ'];
+          const amountBase = catId === 'cat_food' ? 450 : catId === 'cat_trans' ? 600 : catId === 'cat_study' ? 1800 : 1200;
+          txs.push({
+            id: uid('tx'),
+            date: toISODate(dt),
+            type: 'expense',
+            amount: Math.round((amountBase + rand() * amountBase * 1.4) / 10) * 10,
+            categoryId: catId,
+            memo: memoPool[Math.floor(rand() * memoPool.length)],
+          });
+        }
+      }
+
+      txs.sort((a, b) => b.date.localeCompare(a.date));
+
+      return {
+        version: 1,
+        settings: {
+          theme: 'dark',
+          initialBalance: 45000,
+          monthlyBudget: 35000,
+          startDay: 1, // ユーザー指定の締め日（集計開始日）
+          setupDone: false,
+          pinEnabled: false,
+          pinCode: '',
+          biometricEnabled: false,
+          biometricCredentialId: '',
+        },
+        categories: structuredClone(DEFAULT_CATEGORIES),
+        transactions: txs,
+        recurringRules: [
+          { id: uid('rec'), day: 1, type: 'income', amount: 10000, categoryId: 'cat_allow', memo: 'お小遣い' },
+          { id: uid('rec'), day: 25, type: 'income', amount: 35000, categoryId: 'cat_work', memo: 'バイト代' },
+          { id: uid('rec'), day: 31, type: 'expense', amount: 550, categoryId: 'cat_fun', memo: '音楽サブスク' },
+        ],
+        goals: [
+          { id: uid('goal'), name: 'ワイヤレスイヤホン', targetAmount: 24000, savedAmount: 14500 },
+          { id: uid('goal'), name: '春休みの旅行資金', targetAmount: 50000, savedAmount: 18000 },
+        ],
+      };
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.warn('load failed', e);
+      }
+      const demo = buildDemoData();
+      saveData(demo);
+      return demo;
+    }
+
+    function saveData(d = data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(d));
+      } catch (e) {
+        showToast('保存容量の上限に近づいています');
+      }
+    }
+
+    let data = loadData();
+
+    const state = {
+      activeTab: 'home',
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth(),
+      selectedDate: toISODate(new Date()),
+      analyticsPeriod: '1y',
+    };
+
+    /* =====================================================================
+       集計開始日（締め日）基準の期間計算
+       ===================================================================== */
+    function getCurrentCycleRange(refDate = new Date()) {
+      const startDay = Number(data.settings.startDay) || 1;
+      const y = refDate.getFullYear();
+      const m = refDate.getMonth();
+      const d = refDate.getDate();
+
+      let start;
+      if (d >= startDay) {
+        const maxD = new Date(y, m + 1, 0).getDate();
+        start = new Date(y, m, Math.min(startDay, maxD));
+      } else {
+        const maxD = new Date(y, m, 0).getDate();
+        start = new Date(y, m - 1, Math.min(startDay, maxD));
+      }
+
+      const nextBase = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+      const nextMax = new Date(nextBase.getFullYear(), nextBase.getMonth() + 1, 0).getDate();
+      const nextStart = new Date(nextBase.getFullYear(), nextBase.getMonth(), Math.min(startDay, nextMax));
+      const end = new Date(nextStart);
+      end.setDate(end.getDate() - 1);
+
+      return { start: toISODate(start), end: toISODate(end) };
+    }
+
+    function getCategory(id) {
+      return data.categories.find(c => c.id === id) || {
+        id: 'unknown', name: '不明', type: 'expense', icon: 'tag', color: '#64748b'
+      };
+    }
+
+    function isCategoryUsed(id) {
+      return data.transactions.some(t => t.categoryId === id) ||
+             data.recurringRules.some(r => r.categoryId === id);
+    }
+
+    function calcTotalNetWorth() {
+      const sum = data.transactions.reduce((acc, t) => acc + (t.type === 'income' ? t.amount : -t.amount), 0);
+      return (Number(data.settings.initialBalance) || 0) + sum;
+    }
+
+    /* =====================================================================
+       テーマ切替
+       ===================================================================== */
+    function applyTheme() {
+      const isDark = data.settings.theme !== 'light';
+      document.documentElement.classList.toggle('dark', isDark);
+      document.getElementById('theme-icon').innerHTML = isDark
+        ? '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>'
+        : '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+    }
+
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      data.settings.theme = data.settings.theme === 'light' ? 'dark' : 'light';
+      saveData();
+      applyTheme();
+      if (state.activeTab === 'analytics') renderAnalytics();
+    });
+
+    /* =====================================================================
+       タブ切替 & 全体再描画
+       ===================================================================== */
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['home', 'calendar', 'analytics', 'goals', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      renderActiveTab();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function renderActiveTab() {
+      const range = getCurrentCycleRange();
+      const badge = document.getElementById('header-period-badge');
+      badge.textContent = `${range.start.slice(5).replace('-', '/')} – ${range.end.slice(5).replace('-', '/')}`;
+
+      if (state.activeTab === 'home') renderHome();
+      if (state.activeTab === 'calendar') renderCalendar();
+      if (state.activeTab === 'analytics') renderAnalytics();
+      if (state.activeTab === 'goals') renderGoals();
+      if (state.activeTab === 'settings') renderSettings();
+    }
+
+    /* =====================================================================
+       ホーム描画
+       ===================================================================== */
+    function renderTxRow(tx) {
+      const cat = getCategory(tx.categoryId);
+      const isInc = tx.type === 'income';
+      return `
+        <button onclick="openTxModal('${tx.id}')" class="w-full px-4 py-3 flex items-center gap-3 hover:bg-[var(--elevated)]/60 transition text-left">
+          <div class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style="background-color: ${cat.color}1a; color: ${cat.color};">
+            ${renderIcon(cat.icon, 'w-4 h-4')}
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-medium truncate">${tx.memo || cat.name}</p>
+            <p class="text-[11px] text-[var(--muted)] tabular">${tx.date.replace(/-/g, '/')} · ${cat.name}</p>
+          </div>
+          <p class="text-sm font-semibold tabular shrink-0 ${isInc ? 'text-[var(--income)]' : 'text-[var(--text)]'}">
+            ${isInc ? '+' : '-'}${formatYen(tx.amount)}
+          </p>
+        </button>
+      `;
+    }
+
+    function renderHome() {
+      const range = getCurrentCycleRange();
+      const cycleTxs = data.transactions.filter(t => t.date >= range.start && t.date <= range.end);
+
+      const income = cycleTxs.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+      const expense = cycleTxs.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      const balance = income - expense;
+
+      document.getElementById('home-net-worth').textContent = formatYen(calcTotalNetWorth());
+      document.getElementById('home-income').textContent = formatYen(income);
+      document.getElementById('home-expense').textContent = formatYen(expense);
+      const balEl = document.getElementById('home-balance');
+      balEl.textContent = `${balance > 0 ? '+' : ''}${formatYen(balance)}`;
+      balEl.className = `mt-0.5 text-sm sm:text-base font-medium tabular ${balance >= 0 ? 'text-[var(--income)]' : 'text-[var(--expense)]'}`;
+
+      const budget = Number(data.settings.monthlyBudget) || 0;
+      const remaining = budget - expense;
+      const pct = budget > 0 ? Math.min(100, Math.round((expense / budget) * 100)) : 0;
+
+      document.getElementById('home-period-label').textContent = `今期の予算（${range.start.slice(5).replace('-', '/')}〜${range.end.slice(5).replace('-', '/')}）`;
+      document.getElementById('home-budget-remaining').textContent = formatYen(remaining);
+      document.getElementById('home-budget-remaining').className = `font-semibold ${remaining < 0 ? 'text-[var(--expense)]' : ''}`;
+      document.getElementById('home-budget-used').textContent = formatYen(expense);
+      document.getElementById('home-budget-total').textContent = formatYen(budget);
+
+      const bar = document.getElementById('home-budget-bar');
+      bar.style.width = `${pct}%`;
+      bar.style.backgroundColor = remaining < 0 ? 'var(--expense)' : pct > 80 ? '#f59e0b' : 'var(--income)';
+
+      const sorted = [...data.transactions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
+      document.getElementById('home-tx-count').textContent = `全 ${data.transactions.length.toLocaleString()} 件`;
+      document.getElementById('home-tx-list').innerHTML = sorted.length
+        ? sorted.map(renderTxRow).join('')
+        : `<p class="p-6 text-center text-xs text-[var(--muted)]">まだ記録がありません</p>`;
+    }
+
+    /* =====================================================================
+       カレンダー描画
+       ===================================================================== */
+    function changeCalendarMonth(delta) {
+      const d = new Date(state.calYear, state.calMonth + delta, 1);
+      state.calYear = d.getFullYear();
+      state.calMonth = d.getMonth();
+      renderCalendar();
+    }
+
+    function selectCalendarDate(dateStr) {
+      state.selectedDate = dateStr;
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const y = state.calYear;
+      const m = state.calMonth;
+      document.getElementById('cal-month-title').textContent = `${y}年 ${m + 1}月`;
+
+      const firstDay = new Date(y, m, 1).getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const todayStr = toISODate(new Date());
+
+      // 日ごとの収支集計
+      const map = {};
+      data.transactions.forEach(t => {
+        if (!t.date.startsWith(`${y}-${String(m + 1).padStart(2, '0')}`)) return;
+        if (!map[t.date]) map[t.date] = { inc: 0, exp: 0 };
+        if (t.type === 'income') map[t.date].inc += t.amount;
+        else map[t.date].exp += t.amount;
+      });
+
+      let html = '';
+      for (let i = 0; i < firstDay; i++) {
+        html += `<div class="h-14"></div>`;
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ds = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const info = map[ds];
+        const isSel = ds === state.selectedDate;
+        const isToday = ds === todayStr;
+
+        html += `
+          <button onclick="selectCalendarDate('${ds}')"
+            class="h-14 rounded-lg p-1 flex flex-col items-center justify-start border transition
+            ${isSel ? 'border-[var(--text)] bg-[var(--elevated)]' : 'border-transparent hover:bg-[var(--elevated)]/60'}">
+            <span class="text-[11px] tabular leading-none ${isToday ? 'font-bold underline underline-offset-2' : 'text-[var(--muted)]'}">${d}</span>
+            <div class="mt-1 flex flex-col items-center gap-0.5 text-[9px] leading-none tabular overflow-hidden w-full">
+              ${info?.inc ? `<span class="text-[var(--income)] truncate">+${info.inc >= 10000 ? (info.inc / 10000).toFixed(1) + '万' : info.inc}</span>` : ''}
+              ${info?.exp ? `<span class="text-[var(--expense)] truncate">-${info.exp >= 10000 ? (info.exp / 10000).toFixed(1) + '万' : info.exp}</span>` : ''}
+            </div>
+          </button>
+        `;
+      }
+      document.getElementById('cal-grid').innerHTML = html;
+
+      document.getElementById('cal-selected-date-title').textContent = state.selectedDate.replace(/-/g, '/');
+      const dayTxs = data.transactions.filter(t => t.date === state.selectedDate);
+      document.getElementById('cal-day-list').innerHTML = dayTxs.length
+        ? dayTxs.map(renderTxRow).join('')
+        : `<p class="p-6 text-center text-xs text-[var(--muted)]">この日の記録はありません</p>`;
+    }
+
+    /* =====================================================================
+       グラフ（分析）描画
+       1Y〜3Y: 月次 / 6M: 週次 / 3M・1M: 日次
+       ===================================================================== */
+    let charts = { networth: null, cashflow: null, category: null };
+
+    const PERIOD_LABELS = {
+      '3y': '3Y',
+      '2y': '2Y',
+      '1y': '1Y',
+      '6m': '6M',
+      '3m': '3M',
+      '1m': '1M',
+    };
+
+    function togglePeriodDropdown(e) {
+      e.stopPropagation();
+      const menu = document.getElementById('period-dropdown-menu');
+      menu.classList.toggle('hidden');
+    }
+
+    function selectAnalyticsPeriod(val) {
+      state.analyticsPeriod = val;
+      document.getElementById('period-dropdown-menu').classList.add('hidden');
+      renderAnalytics();
+    }
+
+    function changeAnalyticsPeriod(val) {
+      state.analyticsPeriod = val;
+      renderAnalytics();
+    }
+
+    document.addEventListener('click', (e) => {
+      const dd = document.getElementById('period-dropdown');
+      const menu = document.getElementById('period-dropdown-menu');
+      if (dd && menu && !dd.contains(e.target)) {
+        menu.classList.add('hidden');
+      }
+    });
+
+    function buildBuckets(period) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const buckets = [];
+
+      if (period === '3y' || period === '2y' || period === '1y') {
+        const months = period === '3y' ? 36 : period === '2y' ? 24 : 12;
+        for (let i = months - 1; i >= 0; i--) {
+          const start = new Date(today.getFullYear(), today.getMonth() - i, 1);
+          const end = new Date(start.getFullYear(), start.getMonth() + 1, 0);
+          if (end > today) end.setTime(today.getTime());
+          buckets.push({
+            label: `${String(start.getFullYear()).slice(2)}/${start.getMonth() + 1}`,
+            start: toISODate(start),
+            end: toISODate(end),
+          });
+        }
+        return { buckets, unit: '月ごと' };
+      }
+
+      if (period === '6m') {
+        const startLimit = new Date(today);
+        startLimit.setDate(today.getDate() - 26 * 7 + 1);
+        for (let i = 0; i < 26; i++) {
+          const start = new Date(startLimit);
+          start.setDate(startLimit.getDate() + i * 7);
+          const end = new Date(start);
+          end.setDate(start.getDate() + 6);
+          if (end > today) end.setTime(today.getTime());
+          buckets.push({
+            label: `${start.getMonth() + 1}/${start.getDate()}`,
+            start: toISODate(start),
+            end: toISODate(end),
+          });
+        }
+        return { buckets, unit: '週ごと' };
+      }
+
+      const days = period === '3m' ? 90 : 30;
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        const ds = toISODate(d);
+        buckets.push({
+          label: `${d.getMonth() + 1}/${d.getDate()}`,
+          start: ds,
+          end: ds,
+        });
+      }
+      return { buckets, unit: '日ごと' };
+    }
+
+    function destroyCharts() {
+      Object.keys(charts).forEach(k => {
+        if (charts[k]) {
+          charts[k].destroy();
+          charts[k] = null;
+        }
+      });
+    }
+
+    function renderAnalytics() {
+      const labelEl = document.getElementById('period-dropdown-label');
+      if (labelEl) labelEl.textContent = PERIOD_LABELS[state.analyticsPeriod] || '1Y';
+      document.querySelectorAll('#period-dropdown-menu .custom-select-option').forEach(btn => {
+        const isSelected = btn.dataset.value === state.analyticsPeriod;
+        btn.classList.toggle('selected', isSelected);
+        const chk = btn.querySelector('.check');
+        if (chk) chk.textContent = isSelected ? '✓' : '';
+      });
+
+      const { buckets } = buildBuckets(state.analyticsPeriod);
+
+      const rangeStart = buckets[0].start;
+      const rangeEnd = buckets[buckets.length - 1].end;
+
+      // 期間開始前の累積残高を計算
+      let running = Number(data.settings.initialBalance) || 0;
+      data.transactions.forEach(t => {
+        if (t.date < rangeStart) {
+          running += t.type === 'income' ? t.amount : -t.amount;
+        }
+      });
+      const startBalance = running;
+
+      const labels = [];
+      const netSeries = [];
+      const incSeries = [];
+      const expSeries = [];
+
+      buckets.forEach(b => {
+        let inc = 0;
+        let exp = 0;
+        data.transactions.forEach(t => {
+          if (t.date >= b.start && t.date <= b.end) {
+            if (t.type === 'income') inc += t.amount;
+            else exp += t.amount;
+          }
+        });
+        running += inc - exp;
+        labels.push(b.label);
+        netSeries.push(running);
+        incSeries.push(inc);
+        expSeries.push(exp);
+      });
+
+      const latest = netSeries[netSeries.length - 1] ?? 0;
+      const diff = latest - startBalance;
+      document.getElementById('analytics-networth-latest').textContent = formatYen(latest);
+      const diffEl = document.getElementById('analytics-networth-diff');
+      diffEl.textContent = `期間増減 ${diff >= 0 ? '+' : ''}${formatYen(diff)}`;
+      diffEl.className = `text-xs font-medium tabular ${diff >= 0 ? 'text-[var(--income)]' : 'text-[var(--expense)]'}`;
+
+      // CSS変数の色取得
+      const cs = getComputedStyle(document.documentElement);
+      const textColor = cs.getPropertyValue('--text').trim();
+      const mutedColor = cs.getPropertyValue('--muted').trim();
+      const borderColor = cs.getPropertyValue('--border').trim();
+      const incomeColor = cs.getPropertyValue('--income').trim();
+      const expenseColor = cs.getPropertyValue('--expense').trim();
+
+      destroyCharts();
+
+      const commonScales = {
+        x: {
+          grid: { display: false },
+          ticks: { color: mutedColor, maxTicksLimit: 8, font: { size: 10 } },
+        },
+        y: {
+          grid: { color: borderColor },
+          ticks: {
+            color: mutedColor,
+            font: { size: 10 },
+            callback: v => Math.abs(v) >= 10000 ? `${Math.round(v / 1000) / 10}万` : v,
+          },
+        },
+      };
+
+      // 1) 総資産推移（折れ線）
+      charts.networth = new Chart(document.getElementById('chart-networth'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: '総資産',
+            data: netSeries,
+            borderColor: textColor,
+            backgroundColor: textColor + '14',
+            borderWidth: 2,
+            fill: true,
+            tension: 0.25,
+            pointRadius: buckets.length > 36 ? 0 : 2,
+            pointHoverRadius: 5,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: { label: ctx => `総資産: ${formatYen(ctx.parsed.y)}` }
+            }
+          },
+          scales: commonScales,
+        },
+      });
+
+      // 2) 収支推移（棒グラフ）
+      charts.cashflow = new Chart(document.getElementById('chart-cashflow'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: '収入', data: incSeries, backgroundColor: incomeColor, borderRadius: 3 },
+            { label: '支出', data: expSeries, backgroundColor: expenseColor, borderRadius: 3 },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'top',
+              align: 'end',
+              labels: { color: mutedColor, boxWidth: 10, font: { size: 11 } },
+            },
+            tooltip: {
+              callbacks: { label: ctx => `${ctx.dataset.label}: ${formatYen(ctx.parsed.y)}` }
+            }
+          },
+          scales: commonScales,
+        },
+      });
+
+      // 3) カテゴリ別支出（ドーナツ）
+      const catSums = {};
+      let expTotal = 0;
+      data.transactions.forEach(t => {
+        if (t.type === 'expense' && t.date >= rangeStart && t.date <= rangeEnd) {
+          catSums[t.categoryId] = (catSums[t.categoryId] || 0) + t.amount;
+          expTotal += t.amount;
+        }
+      });
+
+      const entries = Object.entries(catSums).sort((a, b) => b[1] - a[1]);
+      document.getElementById('analytics-expense-total').textContent = `合計 ${formatYen(expTotal)}`;
+
+      charts.category = new Chart(document.getElementById('chart-category'), {
+        type: 'doughnut',
+        data: {
+          labels: entries.map(([id]) => getCategory(id).name),
+          datasets: [{
+            data: entries.map(([, v]) => v),
+            backgroundColor: entries.map(([id]) => getCategory(id).color),
+            borderWidth: 0,
+            hoverOffset: 4,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '68%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.label}: ${formatYen(ctx.parsed)} (${expTotal ? Math.round((ctx.parsed / expTotal) * 100) : 0}%)`
+              }
+            }
+          },
+        },
+      });
+
+      const legendEl = document.getElementById('analytics-category-legend');
+      legendEl.innerHTML = entries.length
+        ? entries.map(([id, val]) => {
+            const cat = getCategory(id);
+            const pct = expTotal ? Math.round((val / expTotal) * 100) : 0;
+            return `
+              <div class="flex items-center justify-between text-xs gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${cat.color}"></span>
+                  <span class="truncate">${cat.name}</span>
+                </div>
+                <span class="tabular text-[var(--muted)] shrink-0">${formatYen(val)} (${pct}%)</span>
+              </div>
+            `;
+          }).join('')
+        : `<p class="text-xs text-[var(--muted)]">この期間の支出はありません</p>`;
+    }
+
+    /* =====================================================================
+       目標（貯金・ほしいもの）描画
+       ===================================================================== */
+    function renderGoals() {
+      const el = document.getElementById('goals-list');
+      if (!data.goals.length) {
+        el.innerHTML = `<div class="card p-8 text-center text-xs text-[var(--muted)]">目標を追加して貯金を始めましょう</div>`;
+        return;
+      }
+
+      el.innerHTML = data.goals.map(g => {
+        const pct = g.targetAmount > 0 ? Math.min(100, Math.round((g.savedAmount / g.targetAmount) * 100)) : 0;
+        const done = g.savedAmount >= g.targetAmount;
+        return `
+          <div class="card p-4 space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <p class="text-sm font-semibold">${g.name}</p>
+                  ${done ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-[var(--income)] font-medium">達成</span>' : ''}
+                </div>
+                <p class="text-xs text-[var(--muted)] tabular mt-0.5">
+                  ${formatYen(g.savedAmount)} / ${formatYen(g.targetAmount)}（${pct}%）
+                </p>
+              </div>
+              <button onclick="openGoalModal('${g.id}')" class="text-xs text-[var(--muted)] hover:text-[var(--text)]">編集</button>
+            </div>
+            <div class="h-2 w-full bg-[var(--elevated)] rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background-color:${done ? 'var(--income)' : 'var(--accent)'};"></div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="addGoalSaving('${g.id}', 500)" class="btn-secondary text-xs px-2.5 py-1.5 rounded-md tabular">+¥500</button>
+              <button onclick="addGoalSaving('${g.id}', 1000)" class="btn-secondary text-xs px-2.5 py-1.5 rounded-md tabular">+¥1,000</button>
+              <button onclick="addGoalSaving('${g.id}', 3000)" class="btn-secondary text-xs px-2.5 py-1.5 rounded-md tabular">+¥3,000</button>
+              <button onclick="addGoalSaving('${g.id}', -500)" class="text-xs text-[var(--muted)] hover:text-[var(--text)] px-2 py-1.5 tabular">-¥500</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addGoalSaving(id, delta) {
+      const g = data.goals.find(x => x.id === id);
+      if (!g) return;
+      g.savedAmount = Math.max(0, g.savedAmount + delta);
+      saveData();
+      renderGoals();
+      showToast(delta > 0 ? `${formatYen(delta)} 積み立てました` : `${formatYen(Math.abs(delta))} 調整しました`);
+    }
+
+    /* =====================================================================
+       設定描画
+       ===================================================================== */
+    function renderSettings() {
+      document.getElementById('setting-monthly-budget').value = data.settings.monthlyBudget;
+      document.getElementById('setting-start-day').value = data.settings.startDay || 1;
+
+      const range = getCurrentCycleRange();
+      document.getElementById('setting-period-preview').textContent =
+        `集計期間：${range.start.replace(/-/g, '/')} 〜 ${range.end.replace(/-/g, '/')}`;
+
+      const lockStatus = document.getElementById('setting-lock-status');
+      const lockNowBtn = document.getElementById('setting-lock-now-btn');
+      if (data.settings.pinEnabled && data.settings.pinCode) {
+        lockStatus.textContent = data.settings.biometricEnabled ? 'PIN＋生体認証' : 'PINのみ';
+        lockNowBtn.classList.remove('hidden');
+      } else {
+        lockStatus.textContent = 'オフ';
+        lockNowBtn.classList.add('hidden');
+      }
+
+      // カテゴリ一覧
+      document.getElementById('settings-category-list').innerHTML = data.categories.map(c => {
+        const used = isCategoryUsed(c.id);
+        return `
+          <div class="px-4 py-2.5 flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background-color:${c.color}1a; color:${c.color}">
+              ${renderIcon(c.icon, 'w-4 h-4')}
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-medium truncate">${c.name}</p>
+              <p class="text-[11px] text-[var(--muted)]">${c.type === 'income' ? '収入' : '支出'}${used ? ' · 使用中' : ''}</p>
+            </div>
+            <button onclick="openCategoryModal('${c.id}')" class="text-xs btn-secondary px-2.5 py-1 rounded-md">編集</button>
+          </div>
+        `;
+      }).join('');
+
+      // 定期入力一覧
+      const recEl = document.getElementById('settings-recurring-list');
+      recEl.innerHTML = data.recurringRules.length
+        ? data.recurringRules.map(r => {
+            const cat = getCategory(r.categoryId);
+            return `
+              <div class="px-4 py-2.5 flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background-color:${cat.color}1a; color:${cat.color}">
+                  ${renderIcon(cat.icon, 'w-4 h-4')}
+                </div>
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium truncate">${r.memo || cat.name}</p>
+                  <p class="text-[11px] text-[var(--muted)] tabular">毎月 ${r.day}日 · ${cat.name}</p>
+                </div>
+                <span class="text-xs font-semibold tabular ${r.type === 'income' ? 'text-[var(--income)]' : ''}">
+                  ${r.type === 'income' ? '+' : '-'}${formatYen(r.amount)}
+                </span>
+                <button onclick="deleteRecurring('${r.id}')" class="text-xs text-[var(--muted)] hover:text-rose-500 p-1" title="削除">✕</button>
+              </div>
+            `;
+          }).join('')
+        : `<p class="p-4 text-center text-xs text-[var(--muted)]">定期入力ルールはありません</p>`;
+    }
+
+    function saveBasicSettings() {
+      data.settings.monthlyBudget = Number(document.getElementById('setting-monthly-budget').value) || 0;
+      const rawDay = Number(document.getElementById('setting-start-day').value) || 1;
+      const clampedDay = Math.min(28, Math.max(1, Math.round(rawDay)));
+      data.settings.startDay = clampedDay;
+      document.getElementById('setting-start-day').value = clampedDay;
+      saveData();
+      renderActiveTab();
+      showToast('設定を保存しました');
+    }
+
+    function deleteRecurring(id) {
+      data.recurringRules = data.recurringRules.filter(r => r.id !== id);
+      saveData();
+      renderSettings();
+      showToast('定期入力ルールを削除しました');
+    }
+
+    /* =====================================================================
+       モーダル制御
+       ===================================================================== */
+    function openModal(html, opts = {}) {
+      const overlay = document.getElementById('modal-overlay');
+      const panel = document.getElementById('modal-panel');
+      panel.className = opts.tall
+        ? 'w-full sm:max-w-md card rounded-b-none sm:rounded-xl p-5 modal-sheet-tall overflow-y-auto fade-in'
+        : 'w-full sm:max-w-md card rounded-b-none sm:rounded-xl p-5 max-h-[90vh] overflow-y-auto fade-in';
+      panel.innerHTML = html;
+      overlay.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+    }
+
+    document.getElementById('modal-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-overlay') closeModal();
+    });
+
+    /* =====================================================================
+       PIN＋生体認証（WebAuthn）
+       ===================================================================== */
+    let currentPinInput = '';
+    let biometricSupported = false;
+
+    async function checkBiometricSupport() {
+      try {
+        if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+          biometricSupported = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+        }
+      } catch {
+        biometricSupported = false;
+      }
+      return biometricSupported;
+    }
+
+    function bufferToBase64(buf) {
+      return btoa(String.fromCharCode(...new Uint8Array(buf)));
+    }
+
+    function base64ToBuffer(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    async function registerBiometric() {
+      try {
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const userId = crypto.getRandomValues(new Uint8Array(16));
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: 'Ledger' },
+            user: { id: userId, name: 'ledger-user', displayName: 'Ledger User' },
+            pubKeyCredParams: [{ alg: -7, type: 'public-key' }, { alg: -257, type: 'public-key' }],
+            authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+            timeout: 60000,
+          },
+        });
+        if (cred?.rawId) {
+          data.settings.biometricCredentialId = bufferToBase64(cred.rawId);
+          return true;
+        }
+      } catch (e) {
+        console.warn('biometric register skipped', e);
+      }
+      return false;
+    }
+
+    async function unlockWithBiometric() {
+      if (!data.settings.biometricEnabled || !data.settings.biometricCredentialId) {
+        showToast('生体認証は未設定です');
+        return;
+      }
+      try {
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge,
+            allowCredentials: [{
+              id: base64ToBuffer(data.settings.biometricCredentialId),
+              type: 'public-key',
+            }],
+            userVerification: 'required',
+            timeout: 60000,
+          },
+        });
+        if (assertion) {
+          hideLockScreen();
+          showToast('ロックを解除しました');
+        }
+      } catch {
+        showToast('認証をキャンセルしました');
+      }
+    }
+
+    function showLockScreen() {
+      if (!data.settings.pinEnabled || !data.settings.pinCode) return;
+      currentPinInput = '';
+      updatePinDots();
+      document.getElementById('lock-message').textContent = 'PINを入力してロック解除';
+      document.getElementById('lock-biometric-btn').classList.toggle('opacity-30', !data.settings.biometricEnabled);
+      document.getElementById('lock-screen').classList.remove('hidden');
+    }
+
+    function hideLockScreen() {
+      document.getElementById('lock-screen').classList.add('hidden');
+      currentPinInput = '';
+      updatePinDots();
+    }
+
+    function updatePinDots() {
+      document.querySelectorAll('#pin-dots .pin-dot').forEach((dot, i) => {
+        dot.classList.toggle('filled', i < currentPinInput.length);
+      });
+    }
+
+    function pressPinKey(key) {
+      if (key === 'del') {
+        currentPinInput = currentPinInput.slice(0, -1);
+        updatePinDots();
+        return;
+      }
+      if (currentPinInput.length >= 4) return;
+      currentPinInput += key;
+      updatePinDots();
+
+      if (currentPinInput.length === 4) {
+        if (currentPinInput === data.settings.pinCode) {
+          setTimeout(hideLockScreen, 100);
+        } else {
+          document.getElementById('lock-message').textContent = 'PINが違います';
+          setTimeout(() => {
+            currentPinInput = '';
+            updatePinDots();
+          }, 250);
+        }
+      }
+    }
+
+    function toggleLockFields(prefix) {
+      const enabled = document.getElementById(`${prefix}-pin-enabled`).checked;
+      document.getElementById(`${prefix}-pin-fields`).classList.toggle('hidden', !enabled);
+    }
+
+    /* --- 初回セットアップモーダル --- */
+    function openSetupModal() {
+      const pinEnabled = Boolean(data.settings.pinEnabled);
+      const bioEnabled = Boolean(data.settings.biometricEnabled);
+      openModal(`
+        <div class="mb-4">
+          <h3 class="text-base font-semibold">Ledger セットアップ</h3>
+          <p class="text-xs text-[var(--muted)] mt-1">最初に現在の残高と集計ルールを設定します。</p>
+        </div>
+        <form onsubmit="submitSetup(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs text-[var(--muted)] mb-1">初期残高 (¥)</label>
+            <input id="setup-initial-balance" type="number" required value="${data.settings.initialBalance ?? 0}" class="input-field w-full px-3 py-2.5 text-lg font-semibold tabular" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-[var(--muted)] mb-1">1ヶ月の予算 (¥)</label>
+              <input id="setup-monthly-budget" type="number" min="0" required value="${data.settings.monthlyBudget ?? 30000}" class="input-field w-full px-3 py-2 text-sm tabular" />
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--muted)] mb-1">集計開始日（1〜28）</label>
+              <input id="setup-start-day" type="number" min="1" max="28" required value="${data.settings.startDay ?? 1}" class="input-field w-full px-3 py-2 text-sm tabular" />
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-xs font-medium">アプリロックを設定する（任意）</span>
+              <input id="setup-pin-enabled" type="checkbox" ${pinEnabled ? 'checked' : ''} onchange="toggleLockFields('setup')" class="w-4 h-4 accent-[var(--accent)]" />
+            </label>
+            <div id="setup-pin-fields" class="${pinEnabled ? '' : 'hidden'} space-y-2.5">
+              <div>
+                <label class="block text-xs text-[var(--muted)] mb-1">4桁のPINコード</label>
+                <input id="setup-pin-code" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" value="${data.settings.pinCode || ''}" placeholder="0000" class="input-field w-full px-3 py-2 text-sm tabular tracking-[0.3em]" />
+              </div>
+              <label class="flex items-center justify-between cursor-pointer">
+                <span class="text-xs text-[var(--muted)]">生体認証も使う（対応端末のみ）</span>
+                <input id="setup-bio-enabled" type="checkbox" ${bioEnabled ? 'checked' : ''} class="w-4 h-4 accent-[var(--accent)]" />
+              </label>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary w-full py-2.5 rounded-lg text-xs font-semibold">はじめる</button>
+        </form>
+      `);
+    }
+
+    async function submitSetup(e) {
+      e.preventDefault();
+      const pinEnabled = document.getElementById('setup-pin-enabled').checked;
+      const pinCode = (document.getElementById('setup-pin-code')?.value || '').trim();
+      const wantBio = document.getElementById('setup-bio-enabled')?.checked || false;
+
+      if (pinEnabled && !/^\d{4}$/.test(pinCode)) {
+        showToast('4桁の数字でPINを入力してください');
+        return;
+      }
+
+      data.settings.initialBalance = Number(document.getElementById('setup-initial-balance').value) || 0;
+      data.settings.monthlyBudget = Math.max(0, Number(document.getElementById('setup-monthly-budget').value) || 0);
+      const rawDay = Number(document.getElementById('setup-start-day').value) || 1;
+      data.settings.startDay = Math.min(28, Math.max(1, Math.round(rawDay)));
+      data.settings.pinEnabled = pinEnabled;
+      data.settings.pinCode = pinEnabled ? pinCode : '';
+
+      if (pinEnabled && wantBio && biometricSupported) {
+        const ok = await registerBiometric();
+        data.settings.biometricEnabled = ok;
+        if (!ok) showToast('生体認証はスキップされました（PINのみ有効）');
+      } else {
+        data.settings.biometricEnabled = false;
+      }
+
+      data.settings.setupDone = true;
+      saveData();
+      closeModal();
+      renderActiveTab();
+      showToast('セットアップを完了しました');
+    }
+
+    /* --- ロック設定モーダル（設定タブから変更） --- */
+    function openSecurityModal() {
+      const pinEnabled = Boolean(data.settings.pinEnabled);
+      const bioEnabled = Boolean(data.settings.biometricEnabled);
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-semibold">ロック設定</h3>
+          <button onclick="closeModal()" class="text-[var(--muted)] hover:text-[var(--text)] p-1">✕</button>
+        </div>
+        <form onsubmit="submitSecurity(event)" class="space-y-3.5">
+          <label class="flex items-center justify-between cursor-pointer">
+            <span class="text-xs font-medium">PINロックを有効にする</span>
+            <input id="sec-pin-enabled" type="checkbox" ${pinEnabled ? 'checked' : ''} onchange="toggleLockFields('sec')" class="w-4 h-4 accent-[var(--accent)]" />
+          </label>
+          <div id="sec-pin-fields" class="${pinEnabled ? '' : 'hidden'} space-y-2.5">
+            <div>
+              <label class="block text-xs text-[var(--muted)] mb-1">4桁のPINコード</label>
+              <input id="sec-pin-code" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" value="${data.settings.pinCode || ''}" placeholder="0000" class="input-field w-full px-3 py-2 text-sm tabular tracking-[0.3em]" />
+            </div>
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="text-xs text-[var(--muted)]">生体認証も使う（${biometricSupported ? '端末対応' : 'この環境では未対応'}）</span>
+              <input id="sec-bio-enabled" type="checkbox" ${bioEnabled ? 'checked' : ''} class="w-4 h-4 accent-[var(--accent)]" />
+            </label>
+          </div>
+          <button type="submit" class="btn-primary w-full py-2.5 rounded-lg text-xs font-semibold">保存する</button>
+        </form>
+      `);
+    }
+
+    async function submitSecurity(e) {
+      e.preventDefault();
+      const pinEnabled = document.getElementById('sec-pin-enabled').checked;
+      const pinCode = (document.getElementById('sec-pin-code')?.value || '').trim();
+      const wantBio = document.getElementById('sec-bio-enabled')?.checked || false;
+
+      if (pinEnabled && !/^\d{4}$/.test(pinCode)) {
+        showToast('4桁の数字でPINを入力してください');
+        return;
+      }
+
+      data.settings.pinEnabled = pinEnabled;
+      data.settings.pinCode = pinEnabled ? pinCode : '';
+
+      if (pinEnabled && wantBio) {
+        if (!data.settings.biometricCredentialId && biometricSupported) {
+          const ok = await registerBiometric();
+          data.settings.biometricEnabled = ok;
+          if (!ok) showToast('生体認証の登録をキャンセルしました');
+        } else {
+          data.settings.biometricEnabled = Boolean(data.settings.biometricCredentialId);
+        }
+      } else {
+        data.settings.biometricEnabled = false;
+      }
+
+      saveData();
+      closeModal();
+      renderSettings();
+      showToast('ロック設定を保存しました');
+    }
+
+    /* --- 収支記録モーダル（約9割の高さ＋モーダル全体スクロール） --- */
+    function openTxModal(editId = null, defaultDate = null) {
+      const tx = editId ? data.transactions.find(t => t.id === editId) : null;
+      const type = tx?.type || 'expense';
+      const date = tx?.date || defaultDate || toISODate(new Date());
+      const amount = tx?.amount ?? '';
+      const memo = tx?.memo || '';
+      const catId = tx?.categoryId || '';
+
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-semibold">${tx ? '記録を編集' : '収支を記録'}</h3>
+          <button onclick="closeModal()" class="text-[var(--muted)] hover:text-[var(--text)] p-1">✕</button>
+        </div>
+
+        <form onsubmit="submitTx(event, '${tx ? tx.id : ''}')" class="flex flex-col gap-4">
+          <div class="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--elevated)] border border-[var(--border)]">
+            <button type="button" id="tx-type-exp" onclick="setTxModalType('expense')" class="py-1.5 text-xs font-medium rounded-md transition">支出</button>
+            <button type="button" id="tx-type-inc" onclick="setTxModalType('income')" class="py-1.5 text-xs font-medium rounded-md transition">収入</button>
+          </div>
+          <input type="hidden" id="tx-type" value="${type}" />
+          <input type="hidden" id="tx-category" value="${catId}" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-[var(--muted)] mb-1">金額 (¥)</label>
+              <input id="tx-amount" type="number" min="1" required value="${amount}" placeholder="例: 550" class="input-field w-full px-3 py-2.5 text-xl font-semibold tabular" />
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--muted)] mb-1">日付</label>
+              <input id="tx-date" type="date" required value="${date}" class="input-field w-full px-3 py-2.5 text-sm tabular" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-[var(--muted)] mb-1">メモ</label>
+            <input id="tx-memo" type="text" value="${memo}" placeholder="例: 学食ランチ" class="input-field w-full px-3 py-2 text-sm" />
+          </div>
+
+          <!-- カテゴリ選択（内部スクロールなし・モーダル全体でスクロール） -->
+          <div>
+            <label class="block text-xs text-[var(--muted)] mb-2">カテゴリ</label>
+            <div id="tx-category-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
+          </div>
+
+          <div class="flex items-center gap-2 pt-2">
+            ${tx ? `<button type="button" onclick="deleteTx('${tx.id}')" class="px-3 py-2.5 rounded-lg text-xs font-medium border border-rose-500/40 text-rose-500 hover:bg-rose-500/10">削除</button>` : ''}
+            <button type="submit" class="btn-primary flex-1 py-2.5 rounded-lg text-xs font-semibold">保存する</button>
+          </div>
+        </form>
+      `, { tall: true });
+
+      setTxModalType(type, catId);
+      setTimeout(() => document.getElementById('tx-amount')?.focus(), 50);
+    }
+
+    function selectTxCategory(id) {
+      document.getElementById('tx-category').value = id;
+      document.querySelectorAll('#tx-category-grid .tx-cat-btn').forEach(btn => {
+        const active = btn.dataset.catId === id;
+        btn.classList.toggle('border-[var(--text)]', active);
+        btn.classList.toggle('bg-[var(--elevated)]', active);
+        btn.classList.toggle('border-[var(--border)]', !active);
+      });
+    }
+
+    function setTxModalType(type, preferredCatId = '') {
+      document.getElementById('tx-type').value = type;
+      const expBtn = document.getElementById('tx-type-exp');
+      const incBtn = document.getElementById('tx-type-inc');
+      expBtn.className = `py-1.5 text-xs font-medium rounded-md transition ${type === 'expense' ? 'bg-[var(--card)] text-[var(--text)] border border-[var(--border)]' : 'text-[var(--muted)]'}`;
+      incBtn.className = `py-1.5 text-xs font-medium rounded-md transition ${type === 'income' ? 'bg-[var(--card)] text-[var(--text)] border border-[var(--border)]' : 'text-[var(--muted)]'}`;
+
+      const list = data.categories.filter(c => c.type === type);
+      const activeId = (preferredCatId && list.some(c => c.id === preferredCatId))
+        ? preferredCatId
+        : (list[0]?.id || '');
+
+      document.getElementById('tx-category').value = activeId;
+      document.getElementById('tx-category-grid').innerHTML = list.map(c => {
+        const active = c.id === activeId;
+        return `
+          <button type="button" data-cat-id="${c.id}" onclick="selectTxCategory('${c.id}')"
+            class="tx-cat-btn p-2.5 rounded-xl border flex flex-col items-center gap-1.5 transition hover:bg-[var(--elevated)]/80 ${active ? 'border-[var(--text)] bg-[var(--elevated)]' : 'border-[var(--border)]'}">
+            <span class="w-8 h-8 rounded-lg flex items-center justify-center" style="background-color:${c.color}1f; color:${c.color};">
+              ${renderIcon(c.icon, 'w-4 h-4')}
+            </span>
+            <span class="text-[11px] font-medium truncate w-full text-center">${c.name}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function submitTx(e, editId) {
+      e.preventDefault();
+      const entry = {
+        id: editId || uid('tx'),
+        type: document.getElementById('tx-type').value,
+        amount: Math.max(1, Math.round(Number(document.getElementById('tx-amount').value))),
+        date: document.getElementById('tx-date').value,
+        categoryId: document.getElementById('tx-category').value,
+        memo: document.getElementById('tx-memo').value.trim(),
+      };
+      if (editId) {
+        const idx = data.transactions.findIndex(t => t.id === editId);
+        if (idx !== -1) data.transactions[idx] = entry;
+      } else {
+        data.transactions.unshift(entry);
+      }
+      data.transactions.sort((a, b) => b.date.localeCompare(a.date));
+      saveData();
+      closeModal();
+      renderActiveTab();
+      showToast(editId ? '記録を更新しました' : '記録を追加しました');
+    }
+
+    function deleteTx(id) {
+      data.transactions = data.transactions.filter(t => t.id !== id);
+      saveData();
+      closeModal();
+      renderActiveTab();
+      showToast('記録を削除しました');
+    }
+
+    /* --- カテゴリモーダル --- */
+    function openCategoryModal(editId = null) {
+      const cat = editId ? data.categories.find(c => c.id === editId) : null;
+      const used = cat ? isCategoryUsed(cat.id) : false;
+      const selectedType = cat?.type || 'expense';
+      const selectedIcon = cat?.icon || 'tag';
+      const selectedColor = cat?.color || CATEGORY_COLORS[0];
+
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-semibold">${cat ? 'カテゴリを編集' : 'カテゴリを追加'}</h3>
+          <button onclick="closeModal()" class="text-[var(--muted)] hover:text-[var(--text)] p-1">✕</button>
+        </div>
+
+        <form onsubmit="submitCategory(event, '${cat ? cat.id : ''}')" class="space-y-3.5">
+          <div>
+            <label class="block text-xs text-[var(--muted)] mb-1">カテゴリ名</label>
+            <input id="cat-name" type="text" required value="${cat?.name || ''}" placeholder="例: カフェ" class="input-field w-full px-3 py-2 text-sm" />
+          </div>
+
+          <div>
+            <label class="block text-xs text-[var(--muted)] mb-1">種別</label>
+            <input type="hidden" id="cat-type" value="${selectedType}" />
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--elevated)] border border-[var(--border)] ${used ? 'opacity-50 pointer-events-none' : ''}">
+              <button type="button" id="cat-type-exp" onclick="setCatModalType('expense')" class="py-1.5 text-xs font-medium rounded-md transition">支出</button>
+              <button type="button" id="cat-type-inc" onclick="setCatModalType('income')" class="py-1.5 text-xs font-medium rounded-md transition">収入</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-[var(--muted)] mb-1.5">カラー</label>
+            <input type="hidden" id="cat-color" value="${selectedColor}" />
+            <div class="flex flex-wrap gap-2">
+              ${CATEGORY_COLORS.map(col => `
+                <button type="button" onclick="pickCatColor('${col}')" data-color="${col}"
+                  class="cat-color-btn w-7 h-7 rounded-full border-2 transition ${col === selectedColor ? 'border-[var(--text)] scale-110' : 'border-transparent'}"
+                  style="background-color:${col}"></button>
+              `).join('')}
+            </div>
+          </div>
+
+          ${used ? `<p class="text-[11px] text-[var(--muted)]">※ 過去の記録で使用中のため、削除と種別変更はできません。</p>` : ''}
+
+          <div class="flex items-center gap-2 pt-2">
+            ${cat && !used ? `<button type="button" onclick="deleteCategory('${cat.id}')" class="px-3 py-2 rounded-lg text-xs font-medium border border-rose-500/40 text-rose-500 hover:bg-rose-500/10">削除</button>` : ''}
+            <button type="submit" class="btn-primary flex-1 py-2.5 rounded-lg text-xs font-semibold">保存する</button>
+          </div>
+        </form>
+      `);
+      setCatModalType(selectedType);
+    }
+
+    function setCatModalType(type) {
+      document.getElementById('cat-type').value = type;
+      const expBtn = document.getElementById('cat-type-exp');
+      const incBtn = document.getElementById('cat-type-inc');
+      expBtn.className = `py-1.5 text-xs font-medium rounded-md transition ${type === 'expense' ? 'bg-[var(--card)] text-[var(--text)] border border-[var(--border)]' : 'text-[var(--muted)]'}`;
+      incBtn.className = `py-1.5 text-xs font-medium rounded-md transition ${type === 'income' ? 'bg-[var(--card)] text-[var(--text)] border border-[var(--border)]' : 'text-[var(--muted)]'}`;
+    }
+
+    function pickCatIcon(k) {
+      document.getElementById('cat-icon').value = k;
+      document.querySelectorAll('.cat-icon-btn').forEach(btn => {
+        const active = btn.dataset.icon === k;
+        btn.className = `cat-icon-btn h-9 rounded-lg border flex items-center justify-center transition ${active ? 'border-[var(--text)] bg-[var(--elevated)]' : 'border-[var(--border)] text-[var(--muted)]'}`;
+      });
+    }
+
+    function pickCatColor(c) {
+      document.getElementById('cat-color').value = c;
+      document.querySelectorAll('.cat-color-btn').forEach(btn => {
+        const active = btn.dataset.color === c;
+        btn.className = `cat-color-btn w-7 h-7 rounded-full border-2 transition ${active ? 'border-[var(--text)] scale-110' : 'border-transparent'}`;
+      });
+    }
+
+    function submitCategory(e, editId) {
+      e.preventDefault();
+      const name = document.getElementById('cat-name').value.trim();
+      const type = document.getElementById('cat-type').value;
+      const icon = document.getElementById('cat-icon').value;
+      const color = document.getElementById('cat-color').value;
+
+      if (editId) {
+        const c = data.categories.find(x => x.id === editId);
+        if (c) {
+          c.name = name;
+          if (!isCategoryUsed(c.id)) c.type = type;
+          c.icon = icon;
+          c.color = color;
+        }
+      } else {
+        data.categories.push({ id: uid('cat'), name, type, icon, color });
+      }
+      saveData();
+      closeModal();
+      renderSettings();
+      showToast(editId ? 'カテゴリを更新しました' : 'カテゴリを追加しました');
+    }
+
+    function deleteCategory(id) {
+      if (isCategoryUsed(id)) {
+        showToast('使用中のカテゴリは削除できません');
+        return;
+      }
+      data.categories = data.categories.filter(c => c.id !== id);
+      saveData();
+      closeModal();
+      renderSettings();
+      showToast('カテゴリを削除しました');
+    }
+
+    /* --- 定期入力モーダル --- */
+    function openRecurringModal() {
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-semibold">定期入力ルールを追加</h3>
+          <button onclick="closeModal()" class="text-[var(--muted)] hover:text-[var(--text)] p-1">✕</button>
+        </div>
+        <form onsubmit="submitRecurring(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs text-[var(--muted)] mb-1">種別</label>
+            <input type="hidden" id="rec-type" value="expense" />
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[var(--elevated)] border border-[var(--border)]">
+              <button type="button" id="rec-type-exp" onclick="setRecModalType('expense')" class="py-1.5 text-xs font-medium rounded-md transition">支出</button>
+              <button type="button" id="rec-type-inc" onclick="setRecModalType('income')" class="py-1.5 text-xs font-medium rounded-md transition">収入</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--muted)] mb-1">毎月何日（1〜31）</label>
+            <input id="rec-day" type="number" min="1" max="31" required value="25" class="input-field w-full px-3 py-2 text-xs tabular" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--muted)] mb-1">金額 (¥)</label>
+            <input id="rec-amount" type="number" min="1" required placeholder="例: 5000" class="input-field w-full px-3 py-2 text-sm tabular" />
+          </div>
+          <div>
+            <label class="block text-xs text-[var(--muted)] mb-1">メモ</label>
+            <input id="rec-memo" type="text" placeholder="例: サブスク / お小遣い" class="input-field w-full px-3 py-2 text-sm" />
+          </div>
+          <button type="submit" class="btn-primary w-full py-2.5 rounded-lg text-xs font-semibold">追加する</button>
+        </form>
+      `);
+      setRecModalType('expense');
+    }
+
+    function setRecModalType(type) {
+      document.getElementById('rec-type').value = type;
+      const expBtn = document.getElementById('rec-type-exp');
+      const incBtn = document.getElementById('rec-type-inc');
+      expBtn.className = `py-1.5 text-xs font-medium rounded-md transition ${type === 'expense' ? 'bg-[var(--card)] text-[var(--text)] border border-[var(--border)]' : 'text-[var(--muted)]'}`;
+      incBtn.className = `py-1.5 text-xs font-medium rounded-md transition ${type === 'income' ? 'bg-[var(--card)] text-[var(--text)] border border-[var(--border)]' : 'text-[var(--muted)]'}`;
+    }
+
+    function submitRecurring(e) {
+      e.preventDefault();
+      const type = document.getElementById('rec-type').value;
+      const defaultCat = data.categories.find(c => c.type === type)?.id || data.categories[0].id;
+      data.recurringRules.push({
+        id: uid('rec'),
+        day: Math.min(31, Math.max(1, Number(document.getElementById('rec-day').value))),
+        type,
+        amount: Math.max(1, Number(document.getElementById('rec-amount').value)),
+        categoryId: defaultCat,
+        memo: document.getElementById('rec-memo').value.trim(),
+      });
+      saveData();
+      closeModal();
+      renderSettings();
+      showToast('定期入力ルールを追加しました');
+    }
+
+    /* --- 目標モーダル --- */
+    function openGoalModal(editId = null) {
+      const g = editId ? data.goals.find(x => x.id === editId) : null;
+      openModal(`
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-semibold">${g ? '目標を編集' : '目標を追加'}</h3>
+          <button onclick="closeModal()" class="text-[var(--muted)] hover:text-[var(--text)] p-1">✕</button>
+        </div>
+        <form onsubmit="submitGoal(event, '${g ? g.id : ''}')" class="space-y-3.5">
+          <div>
+            <label class="block text-xs text-[var(--muted)] mb-1">目標名</label>
+            <input id="goal-name" type="text" required value="${g?.name || ''}" placeholder="例: 新しいノートPC" class="input-field w-full px-3 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-[var(--muted)] mb-1">目標額 (¥)</label>
+              <input id="goal-target" type="number" min="1" required value="${g?.targetAmount || ''}" class="input-field w-full px-3 py-2 text-sm tabular" />
+            </div>
+            <div>
+              <label class="block text-xs text-[var(--muted)] mb-1">現在の積立 (¥)</label>
+              <input id="goal-saved" type="number" min="0" required value="${g?.savedAmount ?? 0}" class="input-field w-full px-3 py-2 text-sm tabular" />
+            </div>
+          </div>
+          <div class="flex items-center gap-2 pt-2">
+            ${g ? `<button type="button" onclick="deleteGoal('${g.id}')" class="px-3 py-2 rounded-lg text-xs font-medium border border-rose-500/40 text-rose-500 hover:bg-rose-500/10">削除</button>` : ''}
+            <button type="submit" class="btn-primary flex-1 py-2.5 rounded-lg text-xs font-semibold">保存する</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitGoal(e, editId) {
+      e.preventDefault();
+      const entry = {
+        id: editId || uid('goal'),
+        name: document.getElementById('goal-name').value.trim(),
+        targetAmount: Math.max(1, Number(document.getElementById('goal-target').value)),
+        savedAmount: Math.max(0, Number(document.getElementById('goal-saved').value)),
+      };
+      if (editId) {
+        const idx = data.goals.findIndex(x => x.id === editId);
+        if (idx !== -1) data.goals[idx] = entry;
+      } else {
+        data.goals.push(entry);
+      }
+      saveData();
+      closeModal();
+      renderGoals();
+      showToast('目標を保存しました');
+    }
+
+    function deleteGoal(id) {
+      data.goals = data.goals.filter(g => g.id !== id);
+      saveData();
+      closeModal();
+      renderGoals();
+      showToast('目標を削除しました');
+    }
+
+    /* =====================================================================
+       データ書き出し・読み込み・削除（期間指定 / 全削除）
+       ===================================================================== */
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ledger_backup_${toISODate(new Date())}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSONを書き出しました');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed.transactions || !parsed.categories) throw new Error('Invalid');
+          data = parsed;
+          saveData();
+          applyTheme();
+          renderActiveTab();
+          showToast('JSONを読み込みました');
+        } catch {
+          showToast('ファイル形式が正しくありません');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function exportCSV() {
+      const header = ['日付', '種別', 'カテゴリ', '金額', 'メモ'];
+      const rows = data.transactions.map(t => [
+        t.date,
+        t.type === 'income' ? '収入' : '支出',
+        getCategory(t.categoryId).name,
+        t.amount,
+        `"${(t.memo || '').replace(/"/g, '""')}"`,
+      ]);
+      // Excelで文字化けしないUTF-8 BOM付き
+      const csv = '\uFEFF' + [header.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ledger_export_${toISODate(new Date())}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSVを書き出しました');
+    }
+
+    function confirmDeleteRange() {
+      const from = document.getElementById('delete-from').value;
+      const to = document.getElementById('delete-to').value;
+      if (!from || !to || from > to) {
+        showToast('正しい期間を指定してください');
+        return;
+      }
+      const targetCount = data.transactions.filter(t => t.date >= from && t.date <= to).length;
+      openModal(`
+        <h3 class="text-sm font-semibold mb-2">期間指定で削除</h3>
+        <p class="text-xs text-[var(--muted)] leading-relaxed mb-4">
+          <span class="tabular font-medium text-[var(--text)]">${from}</span> 〜 <span class="tabular font-medium text-[var(--text)]">${to}</span> の記録
+          （<span class="tabular font-semibold text-[var(--text)]">${targetCount}件</span>）を削除します。この操作は元に戻せません。
+        </p>
+        <div class="flex gap-2">
+          <button onclick="closeModal()" class="btn-secondary flex-1 py-2 rounded-lg text-xs font-medium">キャンセル</button>
+          <button onclick="executeDeleteRange('${from}', '${to}')" class="flex-1 py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-500">削除する</button>
+        </div>
+      `);
+    }
+
+    function executeDeleteRange(from, to) {
+      data.transactions = data.transactions.filter(t => t.date < from || t.date > to);
+      saveData();
+      closeModal();
+      renderActiveTab();
+      showToast('指定期間の記録を削除しました');
+    }
+
+    function confirmDeleteAll() {
+      openModal(`
+        <h3 class="text-sm font-semibold mb-2">すべてのデータを削除</h3>
+        <p class="text-xs text-[var(--muted)] leading-relaxed mb-4">
+          記録・目標・定期入力をすべて消去します。必要であれば先にJSON書き出しでバックアップしてください。
+        </p>
+        <div class="flex gap-2">
+          <button onclick="closeModal()" class="btn-secondary flex-1 py-2 rounded-lg text-xs font-medium">キャンセル</button>
+          <button onclick="executeDeleteAll()" class="flex-1 py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white hover:bg-rose-500">全削除する</button>
+        </div>
+      `);
+    }
+
+    function executeDeleteAll() {
+      data.transactions = [];
+      data.goals = [];
+      data.recurringRules = [];
+      data.settings.initialBalance = 0;
+      data.settings.setupDone = false;
+      saveData();
+      closeModal();
+      renderActiveTab();
+      showToast('すべてのデータを削除しました');
+    }
+
+    function resetToDemoData() {
+      data = buildDemoData();
+      saveData();
+      applyTheme();
+      renderActiveTab();
+      showToast('デモデータを再生成しました');
+    }
+
+    /* =====================================================================
+       初期化
+       ===================================================================== */
+    window.addEventListener('DOMContentLoaded', async () => {
+      await checkBiometricSupport();
+      applyTheme();
+      renderActiveTab();
+      if (!data.settings.setupDone) {
+        openSetupModal();
+      } else if (data.settings.pinEnabled && data.settings.pinCode) {
+        showLockScreen();
+      }
+    });
+  </script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch((err) => {
+        console.warn('SW registration failed:', err);
+      });
+    });
+  }
+</script>
+</body>
+</html>
